@@ -13,6 +13,56 @@ or courses like *Principles and Peripheral Technology of Microprocessor*.
 - Supports all platforms including **Web** support try me in your browser by click [vscode.dev](https://vscode.dev/github/dosasm/dos-assembly-codes).
 - Note: This extension is built for learning assembly in DOS, and it does not work with Win32 assembly
 
+## Changes in this fork
+
+This repository is a fork of [masm-tasm v2](https://github.com/dosasm/masm-tasm), tuned for the
+"teacher ships one toolchain, students write single-file assignments" workflow.
+
+### Toolchains
+
+- **Bundled MASM 5.00 and MASM 6.15**: `resources/toolchains/MASM5` (`MASM.EXE` / `LINK.EXE` /
+  `DEBUG.EXE`) and `resources/toolchains/ML615` (`ml.exe`, `LINK.EXE`, `bin32` import libraries).
+  No js-dos bundle is extracted and nothing is downloaded on first run.
+- **MASM 6.15 compiles natively on Windows**: `ml.exe` is a Win32 binary and cannot be loaded by
+  any DOS emulator. With `MASM-v6.15` selected the extension runs `ml` on the host (16-bit OMF +
+  LINK 5.60 by default) and hands the result to DOSBox; set `masmtasm.win32.mode` to `32bit` to
+  use `ml /coff` with the PE linker instead.
+- **MASM 6.11 removed**: its `ML.EXE` is a Win32 PE and always fails inside DOSBox with
+  `This program cannot be run in DOS mode`.
+
+### Runtime
+
+- **Workspace is mounted directly** (`ASM.mountMode = direct`): `D:\` inside DOS is your project
+  folder, exactly like launching DOSBox by hand. Sources are no longer copied to a temp directory
+  and `.obj` / `.exe` stay next to the `.asm` file.
+- **System DOSBox config is used by default**: `[sdl]`, `[cpu]` and other settings are preserved
+  and only `[autoexec]` is appended. DOSBox-X is supported too — its conf (`C:\DOSBox-X\`)
+  and binary are auto-detected, or set `masmtasm.dosboxX.confPath` explicitly.
+- **Debugging works out of the box**: the bundled `debug.exe` is mounted as `Y:` and added to
+  `PATH`, so `Illegal command: debug` no longer occurs when the project folder has no debugger.
+
+### Language features
+
+- **Rewritten TextMate grammar**: directives (`.MODEL` `.CODE` `.DATA` `.STACK` `.386`…),
+  `INCLUDE` / `EXTERN` / `IF…ENDIF`, labels and data names, `DB` / `DW` / `OFFSET` / `WORD PTR`,
+  and previously missing `Jcc` / `CMOVcc` / `SETcc` mnemonics. Also fixed rules that silently
+  failed because `(?i)` was placed inside a lookahead, and a cross-line string pattern.
+- **Theme-adaptive colours**: no hard-coded colours; standard scopes (`keyword.control`,
+  `constant.numeric`, `entity.name.function`, …) let dark and light themes colour the code.
+- **Chinese hover documentation**: 97 entries were translated (176 of 198 total); when a
+  translation exists only it is shown, instead of appending English cppdoc / FELIX text.
+
+### Commands and settings
+
+- New command `MASM: 编译当前程序(汇编+链接)` — assemble and link without running.
+- Command IDs renamed from `masmtasm.*` to `masm-studio.*`.
+- `ASM.emulator` only exposes `dosbox` and `dosbox-x` (js-dos code kept, not surfaced).
+- New settings: `masmtasm.win32.mlPath`, `masmtasm.win32.linkPath`, `masmtasm.win32.mode`,
+  `masmtasm.dosboxX.confPath`.
+
+> Note: the MASM / ML615 binaries under `resources/toolchains/` are Microsoft commercial software,
+> provided for local teaching use only and not covered by this repository's MIT license.
+
 ## Demo
 
 ### Demo 1: Language Features
@@ -44,7 +94,9 @@ When editing `assembly` files, right-click in the editor panel to access the fol
 3. **Debug ASM Code**: Assemble, link, and debug the program
 
 #### Run/Debug Notes
-- The extension copies your file to an isolated directory before assembling, to keep your workspace clean.
+- By default (`ASM.mountMode = direct`) the workspace is mounted as `D:` inside DOS, so `D:\` is exactly your project folder — same as launching DOSBox by hand, with `.obj` / `.exe` produced next to the source.
+- Set `ASM.mountMode` to `copy` to restore the old behaviour of assembling in an isolated directory.
+- Use `ASM.mountPath` if you want a different folder to be the DOS root.
 - Note that this extension is not optimized for complex projects.
 
 #### Project Configuration with `dosasm.jsonc`

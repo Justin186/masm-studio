@@ -752,11 +752,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/dosasm/masm-tasm"
+    "url": "https://github.com/Justin186/masm-studio"
   },
   "bugs": {
-    "url": "https://github.com/dosasm/masm-tasm/issues",
-    "email": "xsro@foxmail.com"
+    "url": "https://github.com/Justin186/masm-studio/issues"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "homepage": "https://github.com/Justin186/masm-studio#readme"
 }

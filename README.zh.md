@@ -1,6 +1,6 @@
 # 16 位/32 位 DOS 汇编语言支持
 
-[中文](README.md)|[English](README.md)
+[中文](README.zh.md)|[English](README.md)
 
 :raising_hand:实现对 DOSBox 等汇编工具的快速调用。主要针对 DOS 下的单文件汇编语言学习，可能适合学习《汇编语言》、《微机原理》等课程，主要功能特性如下：
 
@@ -9,6 +9,37 @@
 - :bar_chart: 提供 diagnose**错误信息标注**功能：如果汇编未通过，会根据汇编器输出标明错误信息与位置。可以在命令面板中输入`清除MASM/TASM的所有问题信息`来清除本插件输出的诊断问题信息
 - :computer: 支持包括 Web 在内的所有 VSCode 版本和平台，参见[平台支持](#平台支持)。支持在[vscode.dev](https://vscode.dev/github/dosasm/dos-assembly-codes)上在线体验该插件。
 - 注：该插件为学习 DOS 下的汇编语言开发，可能并不适合复杂的多文件汇编项目
+
+## 与上游 masm-tasm 的差异
+
+本仓库基于 [masm-tasm v2](https://github.com/dosasm/masm-tasm) 分支，针对“老师发一套工具链、学生写单文件作业”的场景做了如下改造。
+
+### 工具链
+
+- **内置 MASM 5.00 与 MASM 6.15**：`resources/toolchains/MASM5`（`MASM.EXE` / `LINK.EXE` / `DEBUG.EXE`）与 `resources/toolchains/ML615`（`ml.exe`、`LINK.EXE`、`bin32` 导入库），不再解压 js-dos 包，首次运行无需联网。
+- **MASM 6.15 走 Windows 原生编译**：`ml.exe` 是 Win32 程序，任何 DOS 模拟器都加载不了。选择 `MASM-v6.15` 时由扩展在 Windows 侧执行 `ml`（默认 16 位 OMF + LINK 5.60），再把产物交给 DOSBox 运行；把 `masmtasm.win32.mode` 设为 `32bit` 则改用 `ml /coff` + PE 链接器。
+- **移除 MASM 6.11**：其 `ML.EXE` 是 Win32 PE，在 DOSBox 中必然报 `This program cannot be run in DOS mode`，已从选项中删除。
+
+### 运行环境
+
+- **默认直接挂载工作区**（`ASM.mountMode = direct`）：DOS 里的 `D:\` 就是你的项目目录，和手工启动 DOSBox 完全一致，不再把源码复制到临时目录，产物（`.obj` / `.exe`）留在源文件旁边。
+- **默认读取系统 DOSBox 配置**：保留 `[sdl]`、`[cpu]` 等窗口与性能设置，只向 `[autoexec]` 追加命令；DOSBox-X 同样支持，会自动探测 `C:\DOSBox-X\dosbox-x.conf` 与安装路径，可用 `masmtasm.dosboxX.confPath` 指定。
+- **调试可用**：内置 `debug.exe` 会挂载为 `Y:` 并加入 `PATH`，避免因项目目录里没有 `debug.exe` 而出现 `Illegal command: debug`。
+
+### 语言支持
+
+- **重写语法高亮**：补全伪指令（`.MODEL` `.CODE` `.DATA` `.STACK` `.386`…）、`INCLUDE` / `EXTERN` / `IF` 系列、标签与数据名、`DB` / `DW` / `OFFSET` / `WORD PTR`、缺失的 `Jcc` / `CMOVcc` / `SETcc` 等；修复 `(?i)` 写在 lookahead 内导致整条规则失效、字符串正则跨行匹配等问题。
+- **配色跟随主题**：不再写死颜色，改用标准 TextMate scope（`keyword.control`、`constant.numeric`、`entity.name.function` 等），深色与浅色主题自动适配。
+- **悬停中文化**：本地文档补齐 97 条中文说明（共 176/198），命中译文时只显示中文，不再把中文描述和英文 cppdoc/FELIX 拼在一起。
+
+### 命令与设置
+
+- 新增命令 `MASM: 编译当前程序(汇编+链接)`，只编译不运行。
+- 命令 ID 由 `masmtasm.*` 改为 `masm-studio.*`。
+- `ASM.emulator` 仅保留 `dosbox` 与 `dosbox-x`；js-dos 代码保留但不在界面暴露。
+- 新增设置：`masmtasm.win32.mlPath`、`masmtasm.win32.linkPath`、`masmtasm.win32.mode`、`masmtasm.dosboxX.confPath`。
+
+> 说明：`resources/toolchains/` 下的 MASM / ML615 二进制属于微软商业软件，仅供本地教学使用，不在本仓库的 MIT 许可范围内。
 
 ## :rocket:DEMO 示例
 
@@ -36,7 +67,9 @@
 
 #### 运行调试说明
 
-- 插件会首先将文件复制到独立目录中，再进行操作，以保持工作区整洁。
+- 默认（`ASM.mountMode = direct`）直接把工作区挂载为 DOS 的 `D:`，`D:\` 就是你打开的项目目录，与手工启动 DOSBox 完全一致；产物 `.obj` / `.exe` 留在源文件旁边。
+- 把 `ASM.mountMode` 改成 `copy` 可恢复旧行为：先把文件复制到独立目录再操作，以保持工作区整洁。
+- 想改用其它目录作为 DOS 的根目录，可设置 `ASM.mountPath`。
 
 #### 使用 `dosasm.jsonc` 进行项目配置
 
