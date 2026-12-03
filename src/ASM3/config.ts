@@ -6,9 +6,19 @@ function masmConfig() {
     return vscode.workspace.getConfiguration("masmtasm");
 }
 
-/** Get the configured emulator type */
+/**
+ * Get the configured emulator type.
+ *
+ * Only local DOSBox is enabled for now: js-dos is kept in the code base but not
+ * exposed, and DOSBox-X is reserved for the future debugging backend. Any stale
+ * value in user settings falls back to DOSBox so the extension keeps working.
+ */
 export function getEmulator(): DosEmulatorType {
-    return masmConfig().get<DosEmulatorType>("ASM.emulator", DosEmulatorType.jsdos);
+    const raw = masmConfig().get<string>("ASM.emulator", DosEmulatorType.dosbox);
+    if (raw === DosEmulatorType.dosbox) {
+        return DosEmulatorType.dosbox;
+    }
+    return DosEmulatorType.dosbox;
 }
 
 /** Get the configured assembler type, with MASM → MASM-v5.00 fallback */

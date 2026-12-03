@@ -423,16 +423,10 @@
           "default": "dosbox",
           "description": "%config.emulator.description%",
           "enum": [
-            "jsdos",
-            "jsdos-x",
-            "dosbox",
-            "dosbox-x"
+            "dosbox"
           ],
           "enumDescriptions": [
-            "%config.emulator.jsdos%",
-            "%config.emulator.jsdosX%",
-            "%config.emulator.dosbox%",
-            "%config.emulator.dosboxX%"
+            "本机 DOSBox（16 位 DOS 环境）；js-dos 与 DOSBox-X 暂未启用"
           ]
         },
         "masmtasm.ASM.storagePath": {
