@@ -57,9 +57,9 @@ export class HoverFromMarkdown {
         return new HoverFromMarkdown(target);
     }
 
-    findKeyword(word: string, types: keywordType[]): string | undefined {
+    private findEntry(word: string, types: keywordType[]): HoverInfoItem | undefined {
         const compare = (val1: string, val2: string): boolean => val1.toLowerCase() === val2.toLowerCase();
-        const finded = this.target.find(
+        return this.target.find(
             val => {
                 const key = val.head?.keyword;
                 if (types.includes(val.head.type)) {
@@ -72,6 +72,10 @@ export class HoverFromMarkdown {
                 return false;
             }
         );
+    }
+
+    findKeyword(word: string, types: keywordType[]): string | undefined {
+        const finded = this.findEntry(word, types);
         if (finded) {
             let idx = 0;
             const lang = env.language;
@@ -85,5 +89,28 @@ export class HoverFromMarkdown {
                 return finded.info[0];
             }
         }
+    }
+
+    /**
+     * Returns the entry only when it has a translation for the current UI language.
+     *
+     * Callers use this to show the localized text alone instead of appending the
+     * English cppdoc / FELIX documentation after it.
+     */
+    findLocalizedKeyword(word: string, types: keywordType[]): string | undefined {
+        const finded = this.findEntry(word, types);
+        if (!finded) {
+            return undefined;
+        }
+        const lang = env.language;
+        const i18n = finded.head?.i18n;
+        if (lang === 'en' || !i18n || i18n.length === 0) {
+            return undefined;
+        }
+        const idx = i18n.findIndex(val => val === lang);
+        if (idx < 0) {
+            return undefined;
+        }
+        return finded.info[idx + 1]?.trim();
     }
 }

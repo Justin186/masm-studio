@@ -1,9 +1,11 @@
-<!-- type:1 keyword:mov -->
+<!-- type:1 keyword:mov i18n:zh-cn -->
 Moves value from adress/constant/register to a register or adress.
 
 syntax: `mov [operand], [operand]`
 ---
+数据传送指令：把源操作数的值复制到目的操作数（两个操作数不能同时为内存）。
 
+syntax: `mov [operand], [operand]`
 
 <!-- type:1 keyword:int i18n:zh-cn -->
 Interrupt call see [list](https://github.com/dosasm/masm-tasm/wiki/Interrupt-list-en)
@@ -16,26 +18,32 @@ syntax: `int [interruptIndex]`
 ---
 
 
-<!-- type:1 keyword:into -->
+<!-- type:1 keyword:into i18n:zh-cn -->
 Trap into overflow flag
 
 syntax: `into`
 ---
+溢出中断：若 OF=1 则执行 INT 4。
 
+syntax: `into`
 
-<!-- type:1 keyword:nop -->
+<!-- type:1 keyword:nop i18n:zh-cn -->
 Do nothing
 
 syntax: `nop`
 ---
+空操作，不改变任何寄存器或标志。
 
+syntax: `nop`
 
-<!-- type:1 keyword:hlt -->
+<!-- type:1 keyword:hlt i18n:zh-cn -->
 Enters halt mode
 
 syntax: `hlt`
 ---
+停机，CPU 暂停执行直到发生中断。
 
+syntax: `hlt`
 
 <!-- type:1 keyword:iret i18n:zh-cn -->
 syntax: `iret`
@@ -112,145 +120,185 @@ syntax: `xor [operand], [operand]`
 ---
 
 
-<!-- type:1 keyword:shl -->
+<!-- type:1 keyword:shl i18n:zh-cn -->
 Moves all the bits to the left by the second operand.
 
 syntax: `shl [operand], [operand]`
 ---
+逻辑左移，最低位补 0，移出的最高位进 CF。
 
+syntax: `shl [operand], [operand]`
 
-<!-- type:1 keyword:xchg -->
+<!-- type:1 keyword:xchg i18n:zh-cn -->
 Exchages regeter or memeory address with register.
 
 syntax: `xchg [operand], [operand]`
 ---
+交换指令：交换两个操作数的内容。
 
+syntax: `xchg [operand], [operand]`
 
-<!-- type:1 keyword:xadd -->
+<!-- type:1 keyword:xadd i18n:zh-cn -->
 Exchages regeter or memeory address with register and the summary is moved to SI.
 
 syntax: `xadd [operand], [operand]`
 ---
+交换并相加：先交换两个操作数，再把和存入目的操作数（486 及以上）。
 
+syntax: `xadd [operand], [operand]`
 
-<!-- type:1 keyword:cmpxchg -->
+<!-- type:1 keyword:cmpxchg i18n:zh-cn -->
 cmp + xchg.
 
 syntax: `cmpxchg [operand], [operand]`
 ---
+比较并交换：比较累加器与目的操作数，相等则把源写入目的（486 及以上）。
 
+syntax: `cmpxchg [operand], [operand]`
 
-<!-- type:1 keyword:rcl -->
+<!-- type:1 keyword:rcl i18n:zh-cn -->
 Rotates left (Carry).
 
 syntax: `rcl [operand], [operand]`
 ---
+带进位循环左移，CF 参与循环。
 
+syntax: `rcl [operand], [operand]`
 
-<!-- type:1 keyword:rcl -->
+<!-- type:1 keyword:rcl i18n:zh-cn -->
 Rotates left (Carry).
 
 syntax: `rcl [operand], [operand]`
 ---
+带进位循环左移，CF 参与循环。
 
+syntax: `rcl [operand], [operand]`
 
-<!-- type:1 keyword:rcr -->
+<!-- type:1 keyword:rcr i18n:zh-cn -->
 Rotates right (Carry).
 
 syntax: `rcr [operand], [operand]`
 ---
+带进位循环右移，CF 参与循环。
 
+syntax: `rcr [operand], [operand]`
 
-<!-- type:1 keyword:rol -->
+<!-- type:1 keyword:rol i18n:zh-cn -->
 Rotates left.
 
 syntax: `rol [operand], [operand]`
 ---
+循环左移，移出的位同时进入 CF 和最低位。
 
+syntax: `rol [operand], [operand]`
 
-<!-- type:1 keyword:ror -->
+<!-- type:1 keyword:ror i18n:zh-cn -->
 Rotates right.
 
 syntax: `ror [operand], [operand]`
 ---
+循环右移，移出的位同时进入 CF 和最高位。
 
+syntax: `ror [operand], [operand]`
 
-<!-- type:1 keyword:shld -->
+<!-- type:1 keyword:shld i18n:zh-cn -->
 Double precesion shift left.
 
 syntax: `shld [operand], [operand]`
 ---
+双精度左移：把源操作数的高位补入目的操作数（386 及以上）。
 
+syntax: `shld [operand], [operand]`
 
-<!-- type:1 keyword:sal -->
+<!-- type:1 keyword:sal i18n:zh-cn -->
 Moves all the bits to the left by the second operand. (Signed)
 
 syntax: `sal [operand], [operand]`
 ---
+算术左移，效果与 SHL 相同。
 
+syntax: `sal [operand], [operand]`
 
-<!-- type:1 keyword:lea -->
+<!-- type:1 keyword:lea i18n:zh-cn -->
 Moves the memory address of operand 2 to operand 1.
 
 syntax: `lea [operand], [operand]`
 ---
+取有效地址：把源操作数的偏移地址（而不是内容）装入目的寄存器。
 
+syntax: `lea [operand], [operand]`
 
-<!-- type:1 keyword:shr -->
+<!-- type:1 keyword:shr i18n:zh-cn -->
 Moves all the bits to the right by the second operand.
 
 syntax: `shr [operand], [operand]`
 ---
+逻辑右移，最高位补 0，移出的最低位进 CF。
 
+syntax: `shr [operand], [operand]`
 
-<!-- type:1 keyword:shrd -->
+<!-- type:1 keyword:shrd i18n:zh-cn -->
 Double precesion shift right.
 
 syntax: `shrd [operand], [operand]`
 ---
+双精度右移：把源操作数的低位补入目的操作数（386 及以上）。
 
+syntax: `shrd [operand], [operand]`
 
-<!-- type:1 keyword:sar -->
+<!-- type:1 keyword:sar i18n:zh-cn -->
 Moves all the bits to the right by the second operand. (Unsigned)
 
 syntax: `sar [operand], [operand]`
 ---
+算术右移，最高位保持符号位不变。
 
+syntax: `sar [operand], [operand]`
 
-<!-- type:1 keyword:not -->
+<!-- type:1 keyword:not i18n:zh-cn -->
 Flips all the bits of the operand
 
 syntax: `not [operand]`
 ---
+按位取反，不影响标志位。
 
+syntax: `not [operand]`
 
-<!-- type:1 keyword:lahf -->
+<!-- type:1 keyword:lahf i18n:zh-cn -->
 Move flags to ah (SF:ZF:xx:AF:xx:PF:xx:CF)
 
 syntax: `lahf`
 ---
+把 FLAGS 的低 8 位装入 AH。
 
+syntax: `lahf`
 
-<!-- type:1 keyword:sahf -->
+<!-- type:1 keyword:sahf i18n:zh-cn -->
 Move ah to flags (SF:ZF:xx:AF:xx:PF:xx:CF)
 
 syntax: `sahf`
 ---
+把 AH 的内容装入 FLAGS 的低 8 位。
 
+syntax: `sahf`
 
-<!-- type:1 keyword:std -->
+<!-- type:1 keyword:std i18n:zh-cn -->
 Set direction flag CF=1
 
 syntax: `std`
 ---
+设置方向标志 DF，串操作时地址递减。
 
+syntax: `std`
 
-<!-- type:1 keyword:cld -->
+<!-- type:1 keyword:cld i18n:zh-cn -->
 Clear direction flag DF=0
 
 syntax: `cld`
 ---
+清除方向标志 DF，串操作时地址递增。
 
+syntax: `cld`
 
 <!-- type:1 keyword:sti i18n:zh-cn -->
 Set interrupt flag IF=1
@@ -274,26 +322,32 @@ syntax: `cli`
 ---
 
 
-<!-- type:1 keyword:stc -->
+<!-- type:1 keyword:stc i18n:zh-cn -->
 Set carry flag CF=1
 
 syntax: `stc`
 ---
+设置进位标志 CF。
 
+syntax: `stc`
 
-<!-- type:1 keyword:clc -->
+<!-- type:1 keyword:clc i18n:zh-cn -->
 Clear carry flag CF=0
 
 syntax: `clc`
 ---
+清除进位标志 CF。
 
+syntax: `clc`
 
-<!-- type:1 keyword:cmc -->
+<!-- type:1 keyword:cmc i18n:zh-cn -->
 Complement carry flag CF=!CF
 
 syntax: `cmc`
 ---
+把进位标志 CF 取反。
 
+syntax: `cmc`
 
 <!-- type:1 keyword:add i18n:zh-cn -->
 Adds the second operand to the first one.
@@ -339,12 +393,14 @@ syntax: `dec [operand]`
 ---
 
 
-<!-- type:1 keyword:neg -->
+<!-- type:1 keyword:neg i18n:zh-cn -->
 Negates the value of the operand.
 
 syntax: `neg [operand]`
 ---
+求补指令：用 0 减去操作数（相当于取负）。
 
+syntax: `neg [operand]`
 
 <!-- type:1 keyword:abs i18n:zh-cn -->
 Turns the value to a positive value. (Not supported)
@@ -357,159 +413,203 @@ syntax: `abs [operand]`
 ---
 
 
-<!-- type:1 keyword:mul -->
+<!-- type:1 keyword:mul i18n:zh-cn -->
 Multiplies ax by the operand (Unsigned).
 
 syntax: `mul [operand]`
 ---
+无符号乘法：8 位时为 AL×操作数→AX，16 位时为 AX×操作数→DX:AX。
 
+syntax: `mul [operand]`
 
-<!-- type:1 keyword:imul -->
+<!-- type:1 keyword:imul i18n:zh-cn -->
 Multiplies ax by the operand (Signed).
 
 syntax: `imul [operand]`
 ---
+有符号乘法，结果格式与 MUL 相同但按补码解释。
 
+syntax: `imul [operand]`
 
-<!-- type:1 keyword:div -->
+<!-- type:1 keyword:div i18n:zh-cn -->
 Divides ax by the operand (Unsigned) {Mod at dx (16 bit) or ah (8 bit)}.
 
 syntax: `div [operand]`
 ---
+无符号除法：DX:AX÷操作数，商在 AX、余数在 DX。
 
+syntax: `div [operand]`
 
-<!-- type:1 keyword:idiv -->
+<!-- type:1 keyword:idiv i18n:zh-cn -->
 Divides ax by the operand (Signed) {Mod at dx (16 bit) or ah (8 bit)}.
 
 syntax: `idiv [operand]`
 ---
+有符号除法，商和余数的符号遵循被除数。
 
+syntax: `idiv [operand]`
 
-<!-- type:1 keyword:daa -->
+<!-- type:1 keyword:daa i18n:zh-cn -->
 After addition ajusts al to be in range of a decimal number
 
 syntax: `daa`
 ---
+十进制调整（加法后）：把 AL 中的结果修正为合法的 BCD 数。
 
+syntax: `daa`
 
-<!-- type:1 keyword:das -->
+<!-- type:1 keyword:das i18n:zh-cn -->
 After subtraction ajusts al to be in range of a decimal number
 
 syntax: `das`
 ---
+十进制调整（减法后）：把 AL 修正为合法的 BCD 数。
 
+syntax: `das`
 
-<!-- type:1 keyword:aaa -->
+<!-- type:1 keyword:aaa i18n:zh-cn -->
 Ajust al to decimal number (add/sub)
 
 syntax: `aaa`
 ---
+ASCII 调整（加法后）：修正 AL 并影响 AH。
 
+syntax: `aaa`
 
-<!-- type:1 keyword:aas -->
+<!-- type:1 keyword:aas i18n:zh-cn -->
 Ajust al to decimal number (add/sub)
 
 syntax: `aas`
 ---
+ASCII 调整（减法后）。
 
+syntax: `aas`
 
-<!-- type:1 keyword:aam -->
+<!-- type:1 keyword:aam i18n:zh-cn -->
 Ajust al to decimal number (mul)
 
 syntax: `aam`
 ---
+ASCII 调整（乘法后）：AL 除以 10，商在 AH、余数在 AL。
 
+syntax: `aam`
 
-<!-- type:1 keyword:aad -->
+<!-- type:1 keyword:aad i18n:zh-cn -->
 Ajust al to decimal number (div)
 
 syntax: `aad`
 ---
+ASCII 调整（除法前）：把 AH×10+AL 放回 AL。
 
+syntax: `aad`
 
-<!-- type:1 keyword:wait -->
+<!-- type:1 keyword:wait i18n:zh-cn -->
 Processor suspends instruction execution until the BUSY # pin is inactive
 
 syntax: `wait`
 ---
+等待指令，直到 TEST 引脚有效（用于协处理器同步）。
 
+syntax: `wait`
 
-<!-- type:1 keyword:fwait -->
+<!-- type:1 keyword:fwait i18n:zh-cn -->
 Processor checks for pending unmasked numeric exceptions before proceeding.
 
 syntax: `fwait`
 ---
+等待协处理器就绪，等价于 WAIT。
 
+syntax: `fwait`
 
-<!-- type:1 keyword:push -->
+<!-- type:1 keyword:push i18n:zh-cn -->
 pushes a value to the stack
 
 syntax: `push [operand]`
 ---
+压栈：SP 减 2，把 16 位操作数写入栈顶。
 
+syntax: `push [operand]`
 
-<!-- type:1 keyword:pushf -->
+<!-- type:1 keyword:pushf i18n:zh-cn -->
 pushes flag data to the stack
 
 syntax: `pushf`
 ---
+把标志寄存器 FLAGS 压入堆栈。
 
+syntax: `pushf`
 
-<!-- type:1 keyword:pushfw -->
+<!-- type:1 keyword:pushfw i18n:zh-cn -->
 pushes flag data to the stack
 
 syntax: `pushfw`
 ---
+压入 16 位 FLAGS（与 PUSHF 相同）。
 
+syntax: `pushfw`
 
-<!-- type:1 keyword:pushfd -->
+<!-- type:1 keyword:pushfd i18n:zh-cn -->
 pushes flag data to the stack
 
 syntax: `pushfd`
 ---
+压入 32 位 EFLAGS。
 
+syntax: `pushfd`
 
-<!-- type:1 keyword:pop -->
+<!-- type:1 keyword:pop i18n:zh-cn -->
 pops a value from the stack
 
 syntax: `pop [operand]`
 ---
+出栈：从栈顶取出 16 位数据，SP 加 2。
 
+syntax: `pop [operand]`
 
-<!-- type:1 keyword:popf -->
+<!-- type:1 keyword:popf i18n:zh-cn -->
 pops flag data to the stack
 
 syntax: `popf`
 ---
+从堆栈弹出数据到标志寄存器 FLAGS。
 
+syntax: `popf`
 
-<!-- type:1 keyword:popfw -->
+<!-- type:1 keyword:popfw i18n:zh-cn -->
 pops flag data to the stack
 
 syntax: `popfw`
 ---
+从堆栈弹出 16 位到 FLAGS。
 
+syntax: `popfw`
 
-<!-- type:1 keyword:popfd -->
+<!-- type:1 keyword:popfd i18n:zh-cn -->
 pops flag data to the stack
 
 syntax: `popfd`
 ---
+从堆栈弹出 32 位到 EFLAGS。
 
+syntax: `popfd`
 
-<!-- type:1 keyword:pusha -->
+<!-- type:1 keyword:pusha i18n:zh-cn -->
 pushes all register to the stack
 
 syntax: `pusha`
 ---
+把所有通用寄存器（AX..DI）依次压栈（80286 及以上）。
 
+syntax: `pusha`
 
-<!-- type:1 keyword:popa -->
+<!-- type:1 keyword:popa i18n:zh-cn -->
 pops all register to from the stack stack
 
 syntax: `popa`
 ---
+依次弹出所有通用寄存器的值（80286 及以上）。
 
+syntax: `popa`
 
 <!-- type:1 keyword:jmp i18n:zh-cn -->
 jump to a part in the code
@@ -765,47 +865,59 @@ syntax: `enter [dynamic], [nesting]`
 ---
 
 
-<!-- type:1 keyword:leave -->
+<!-- type:1 keyword:leave i18n:zh-cn -->
 High level ret
 
 syntax: `leave`
 ---
+退出栈帧：MOV SP,BP 后 POP BP，与 ENTER 配对使用。
 
+syntax: `leave`
 
-<!-- type:1 keyword:les -->
+<!-- type:1 keyword:les i18n:zh-cn -->
 Load memory from ES:Pointer 1 to operand 2 from es
 
 syntax: `les [poiner], [register]`
 ---
+装入远指针：把内存中的指针装入 ES 和通用寄存器。
 
+syntax: `les [poiner], [register]`
 
-<!-- type:1 keyword:lds -->
+<!-- type:1 keyword:lds i18n:zh-cn -->
 Load memory from DS:Pointer 1 to operand 2 from ds
 
 syntax: `lds [poiner], [register]`
 ---
+装入远指针：把内存中的指针装入 DS 和通用寄存器。
 
+syntax: `lds [poiner], [register]`
 
-<!-- type:1 keyword:lfs -->
+<!-- type:1 keyword:lfs i18n:zh-cn -->
 Load memory from FS:Pointer 1 to operand 2 from fs
 
 syntax: `lfs [poiner], [register]`
 ---
+装入远指针到 FS（386 及以上）。
 
+syntax: `lfs [poiner], [register]`
 
-<!-- type:1 keyword:lgs -->
+<!-- type:1 keyword:lgs i18n:zh-cn -->
 Load memory from GS:Pointer 1 to operand 2 from gs
 
 syntax: `lgs [poiner], [register]`
 ---
+装入远指针到 GS（386 及以上）。
 
+syntax: `lgs [poiner], [register]`
 
-<!-- type:1 keyword:lss -->
+<!-- type:1 keyword:lss i18n:zh-cn -->
 Load memory from SS:Pointer to operand 2 from ss
 
 syntax: `lss [poiner], [register]`
 ---
+装入远指针到 SS（386 及以上）。
 
+syntax: `lss [poiner], [register]`
 
 <!-- type:1 keyword:rep i18n:zh-cn -->
 Repeat while equals
@@ -851,204 +963,262 @@ syntax: `xlat`
 ---
 
 
-<!-- type:1 keyword:bound -->
+<!-- type:1 keyword:bound i18n:zh-cn -->
 Check the 16-bit signed array index value in the operand 1 against the doubleword with the upper and lower bounds specified by operand 2
 
 syntax: `bound [operand], [operand]`
 ---
+边界检查：检查数组下标是否在上下界之间，越界触发 INT 5（386 及以上）。
 
+syntax: `bound [operand], [operand]`
 
-<!-- type:1 keyword:scas -->
+<!-- type:1 keyword:scas i18n:zh-cn -->
 Compare ES:DI with AX or AL
 
 syntax: `scas`
 ---
+串扫描：用 AL/AX/EAX 与 ES:[DI] 比较，常配合 REPNE 查找字符。
 
+syntax: `scas`
 
-<!-- type:1 keyword:scasb -->
+<!-- type:1 keyword:scasb i18n:zh-cn -->
 Compare ES:DI with AL
 
 syntax: `scasb`
 ---
+串扫描（字节）。
 
+syntax: `scasb`
 
-<!-- type:1 keyword:scasw -->
+<!-- type:1 keyword:scasw i18n:zh-cn -->
 Compare ES:DI with AX
 
 syntax: `scasw`
 ---
+串扫描（字）。
 
+syntax: `scasw`
 
-<!-- type:1 keyword:scasd -->
+<!-- type:1 keyword:scasd i18n:zh-cn -->
 Compare ES:DI with EAX (Not supported)
 
 syntax: `scasd`
 ---
+串扫描（双字）。
 
+syntax: `scasd`
 
-<!-- type:1 keyword:cmps -->
+<!-- type:1 keyword:cmps i18n:zh-cn -->
 Compare ES:DI with ES:SI
 
 syntax: `cmps`
 ---
+串比较：比较 DS:[SI] 与 ES:[DI]，结果影响标志位。
 
+syntax: `cmps`
 
-<!-- type:1 keyword:cmpsb -->
+<!-- type:1 keyword:cmpsb i18n:zh-cn -->
 Compare ES:DI with ES:SI (Byte)
 
 syntax: `cmpsb`
 ---
+串比较（字节）。
 
+syntax: `cmpsb`
 
-<!-- type:1 keyword:cmpsw -->
+<!-- type:1 keyword:cmpsw i18n:zh-cn -->
 Compare ES:DI with ES:SI
 
 syntax: `cmpsw`
 ---
+串比较（字）。
 
+syntax: `cmpsw`
 
-<!-- type:1 keyword:cmpsd -->
+<!-- type:1 keyword:cmpsd i18n:zh-cn -->
 Compare ES:DI with ES:SI (32 bit)
 
 syntax: `cmpsd`
 ---
+串比较（双字）。
 
+syntax: `cmpsd`
 
-<!-- type:1 keyword:stos -->
+<!-- type:1 keyword:stos i18n:zh-cn -->
 Sets ES:DI to AX AL
 
 syntax: `stos`
 ---
+串存储：把 AL/AX/EAX 写入 ES:[DI]，常用于填充内存。
 
+syntax: `stos`
 
-<!-- type:1 keyword:stosb -->
+<!-- type:1 keyword:stosb i18n:zh-cn -->
 Sets ES:DI to AL
 
 syntax: `stosb`
 ---
+串存储（字节）。
 
+syntax: `stosb`
 
-<!-- type:1 keyword:stosw -->
+<!-- type:1 keyword:stosw i18n:zh-cn -->
 Sets ES:DI to AX
 
 syntax: `stosw`
 ---
+串存储（字）。
 
+syntax: `stosw`
 
-<!-- type:1 keyword:stosd -->
+<!-- type:1 keyword:stosd i18n:zh-cn -->
 Sets ES:DI to EAX  (Not supported)
 
 syntax: `stosd`
 ---
+串存储（双字）。
 
+syntax: `stosd`
 
-<!-- type:1 keyword:lods -->
+<!-- type:1 keyword:lods i18n:zh-cn -->
 Sets Ax to ES:DI
 
 syntax: `lods`
 ---
+串装入：把 DS:[SI] 的内容装入 AL/AX/EAX。
 
+syntax: `lods`
 
-<!-- type:1 keyword:lodsb -->
+<!-- type:1 keyword:lodsb i18n:zh-cn -->
 Sets AL to ES:DI
 
 syntax: `lodsb`
 ---
+串装入（字节）。
 
+syntax: `lodsb`
 
-<!-- type:1 keyword:lodsw -->
+<!-- type:1 keyword:lodsw i18n:zh-cn -->
 Sets AX to ES:DI
 
 syntax: `lodsw`
 ---
+串装入（字）。
 
+syntax: `lodsw`
 
-<!-- type:1 keyword:lodsd -->
+<!-- type:1 keyword:lodsd i18n:zh-cn -->
 Sets EAX to ES:DI 32-bit (Not supported)
 
 syntax: `lodsd`
 ---
+串装入（双字）。
 
+syntax: `lodsd`
 
-<!-- type:1 keyword:outs -->
+<!-- type:1 keyword:outs i18n:zh-cn -->
 syntax: `outs`
 ---
+串输出：把 DS:[SI] 的数据输出到端口。
 
+syntax: `outs`
 
-<!-- type:1 keyword:outsb -->
+<!-- type:1 keyword:outsb i18n:zh-cn -->
 ES:DI -> DL
 
 syntax: `outsb`
 ---
+串输出（字节）：把 DS:[SI] 的 1 字节输出到端口。
 
+syntax: `outsb`
 
-<!-- type:1 keyword:outsw -->
+<!-- type:1 keyword:outsw i18n:zh-cn -->
 ES:DI -> DX
 
 syntax: `outsw`
 ---
+串输出（字）。
 
+syntax: `outsw`
 
-<!-- type:1 keyword:outsd -->
+<!-- type:1 keyword:outsd i18n:zh-cn -->
 ES:DI -> EDX (Not supported)
 
 syntax: `outsd`
 ---
+串输出（双字）。
 
+syntax: `outsd`
 
-<!-- type:1 keyword:ins -->
+<!-- type:1 keyword:ins i18n:zh-cn -->
 syntax: `ins`
 ---
+串输入：从端口读入数据并写入 ES:[DI]。
 
+syntax: `ins`
 
-<!-- type:1 keyword:insb -->
+<!-- type:1 keyword:insb i18n:zh-cn -->
 ES:DI <- DL
 
 syntax: `insb`
 ---
+串输入（字节）：从端口读入 1 字节到 ES:[DI]。
 
+syntax: `insb`
 
-<!-- type:1 keyword:insw -->
+<!-- type:1 keyword:insw i18n:zh-cn -->
 ES:DI <- DX
 
 syntax: `insw`
 ---
+串输入（字）。
 
+syntax: `insw`
 
-<!-- type:1 keyword:insd -->
+<!-- type:1 keyword:insd i18n:zh-cn -->
 ES:DI <- EDX (Not supported)
 
 syntax: `insd`
 ---
+串输入（双字）。
 
+syntax: `insd`
 
-<!-- type:1 keyword:movs -->
+<!-- type:1 keyword:movs i18n:zh-cn -->
 Sets Ax to ES:DI
 
 syntax: `movs`
 ---
+串传送：把 DS:[SI] 的内容复制到 ES:[DI]，按 DF 自动调整指针。
 
+syntax: `movs`
 
-<!-- type:1 keyword:movsb -->
+<!-- type:1 keyword:movsb i18n:zh-cn -->
 Sets AL to ES:DI
 
 syntax: `movsb`
 ---
+串传送（字节）：复制 1 字节并调整 SI/DI。
 
+syntax: `movsb`
 
-<!-- type:1 keyword:movsw -->
+<!-- type:1 keyword:movsw i18n:zh-cn -->
 Sets AX to ES:DI
 
 syntax: `movsw`
 ---
+串传送（字）：复制 1 个字并调整 SI/DI。
 
+syntax: `movsw`
 
-<!-- type:1 keyword:movsd -->
+<!-- type:1 keyword:movsd i18n:zh-cn -->
 Sets EAX to ES:DI 32-bit (Not supported)
 
 syntax: `movsd`
 ---
+串传送（双字）：复制 4 字节并调整 SI/DI。
 
+syntax: `movsd`
 
 <!-- type:1 keyword:req -->
 (Not supported)
@@ -1071,25 +1241,29 @@ syntax: `wrt`
 ---
 
 
-<!-- type:1 keyword:loop -->
+<!-- type:1 keyword:loop i18n:zh-cn -->
 - decrease `CX`
 
 - Jumps to a label if cx is not 0
 
 syntax: `loop [label]`
 ---
+循环指令：CX 减 1，若 CX≠0 则跳转到标号。
 
+syntax: `loop [label]`
 
-<!-- type:1 keyword:loopz,loope -->
+<!-- type:1 keyword:loopz,loope i18n:zh-cn -->
 - decrease `CX`
 
 - Jumps to a label if cx is not 0 **and** Zero flag is 1
 
 syntax: `loope [label]`
 ---
+循环：CX 减 1，若 CX≠0 且 ZF=1 则跳转。
 
+syntax: `loope [label]`
 
-<!-- type:1 keyword:loopnz,loopne -->
+<!-- type:1 keyword:loopnz,loopne i18n:zh-cn -->
 - decrease `CX`
 
 - Jumps to a label if cx is not 0 **and** zero flag is not 1
@@ -1097,6 +1271,10 @@ syntax: `loope [label]`
 syntax: `loopz [label]`
 ---
 ## Register
+---
+循环：CX 减 1，若 CX≠0 且 ZF=0 则跳转。
+
+syntax: `loopz [label]`
 
 <!-- type:5 keyword:al i18n:zh-cn -->
 The lower byte of ax
@@ -1640,61 +1818,79 @@ syntax: `CODESEG`
 ---
 
 
-<!-- type:0 keyword:MODEL -->
+<!-- type:0 keyword:MODEL i18n:zh-cn -->
 Defines the scope of the file
 
 syntax: `MODEL [size]`
 ---
+定义程序的内存模型，例如 `.model small`、`.model flat`。
 
+syntax: `MODEL [size]`
 
-<!-- type:0 keyword:STACK -->
+<!-- type:0 keyword:STACK i18n:zh-cn -->
 Sets the size of the stack
 
 syntax: `STACK [constant]`
 ---
+定义堆栈段及其大小，例如 `.stack 100h`。
 
+syntax: `STACK [constant]`
 
-<!-- type:0 keyword:width -->
+<!-- type:0 keyword:width i18n:zh-cn -->
 syntax: `width`
 ---
+指定结构字段的位宽（MASM 结构定义）。
 
+syntax: `width`
 
-<!-- type:0 keyword:this -->
+<!-- type:0 keyword:this i18n:zh-cn -->
 syntax: `this`
 ---
+类型运算符：返回当前地址处的变量类型。
 
+syntax: `this`
 
 <!-- type:0 keyword:times -->
 syntax: `times`
 ---
 
 
-<!-- type:0 keyword:length -->
+<!-- type:0 keyword:length i18n:zh-cn -->
 syntax: `length`
 ---
+返回数组或变量的元素个数。
 
+syntax: `length`
 
-<!-- type:0 keyword:le -->
+<!-- type:0 keyword:le i18n:zh-cn -->
 syntax: `le`
 ---
+浮点比较后“小于或等于”时跳转。
 
+syntax: `le`
 
-<!-- type:0 keyword:ge -->
+<!-- type:0 keyword:ge i18n:zh-cn -->
 syntax: `ge`
 ---
+浮点比较后“大于或等于”时跳转。
 
+syntax: `ge`
 
-<!-- type:0 keyword:far -->
+<!-- type:0 keyword:far i18n:zh-cn -->
 Turns the procedure into a far procedure
 
 syntax: `[procName] far`
 ---
+远（FAR）调用或远指针，包含段地址和偏移地址。
 
+syntax: `[procName] far`
 
-<!-- type:0 keyword:near -->
+<!-- type:0 keyword:near i18n:zh-cn -->
 Turns the procedure into a near procedure
 
 syntax: `[procName] near`
 ---
+近（NEAR）调用或近指针，只含偏移地址。
 
+syntax: `[procName] near`
 

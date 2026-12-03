@@ -126,6 +126,13 @@ export class AsmHoverProvider implements vscode.HoverProvider {
     }
 
     private async getInstructionHover(word: string): Promise<vscode.MarkdownString | undefined> {
+        // Prefer a translated entry: showing the Chinese description together
+        // with the English FELIX/cppdoc text looks inconsistent.
+        const localized = this.fromMD?.findLocalizedKeyword(word, [keywordType.instruction]);
+        if (localized) {
+            return new vscode.MarkdownString(localized);
+        }
+
         let content = '';
 
         // Custom markdown source
@@ -153,6 +160,11 @@ export class AsmHoverProvider implements vscode.HoverProvider {
     }
 
     private async getKeywordHover(word: string, types: keywordType[]): Promise<vscode.MarkdownString | undefined> {
+        const localized = this.fromMD?.findLocalizedKeyword(word, types);
+        if (localized) {
+            return new vscode.MarkdownString(localized);
+        }
+
         let content = '';
 
         if (this.fromMD) {

@@ -93,6 +93,13 @@ export class AsmHoverProvider implements vscode.HoverProvider {
     }
 
     public async getHover(word: string, types: keywordType[]): Promise<vscode.Hover | undefined> {
+        // A translated entry wins outright; appending English docs after it
+        // would mix languages in the same tooltip.
+        const localized = this.fromMD?.findLocalizedKeyword(word, types);
+        if (localized) {
+            return new vscode.Hover(new MarkdownString(localized));
+        }
+
         let str = "";
 
         //get the Hover information markdown file `hoverinfo.md`
