@@ -423,10 +423,12 @@
           "default": "dosbox",
           "description": "%config.emulator.description%",
           "enum": [
-            "dosbox"
+            "dosbox",
+            "dosbox-x"
           ],
           "enumDescriptions": [
-            "本机 DOSBox（16 位 DOS 环境）；js-dos 与 DOSBox-X 暂未启用"
+            "本机 DOSBox 0.74（默认，轻量）",
+            "DOSBox-X（功能更全，自带调试器：运行中按 Alt+Pause 打开）"
           ]
         },
         "masmtasm.ASM.storagePath": {
@@ -610,6 +612,11 @@
             "`ml /coff xxx.asm /link /subsystem:console`：生成 32 位 Windows 程序并直接运行"
           ],
           "markdownDescription": "ML 6.15 的编译目标。课程作业通常用 `16bit`（和老师给的 `ml exp3.asm` 行为一致）。"
+        },
+        "masmtasm.dosboxX.confPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "DOSBox-X 配置文件路径。\n\n- 留空（默认）：自动探测 `C:\\DOSBox-X\\dosbox-x.conf`、`%LOCALAPPDATA%\\DOSBox-X\\dosbox-x.conf`\n- 找到就用它作模板（保留你的字体/中文界面/窗口大小），找不到才用内置模板\n\n与 0.74 的 `dosbox.confPath` 是两套，互不影响。"
         },
         "masmtasm.dosbox.confPath": {
           "type": "string",

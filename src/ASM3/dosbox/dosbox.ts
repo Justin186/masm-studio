@@ -15,6 +15,7 @@ const fs = vscode.workspace.fs;
 
 export class DOSBox {
   private _conf: Conf = new Conf("");
+  private _templateText: string | null = null;
   paths:string[]=[];
   private _process: cp.ChildProcess | null = null;
   constructor(
@@ -37,7 +38,19 @@ export class DOSBox {
    */
   async setConf(template: vscode.Uri) {
     const text = await fs.readFile(template);
-    this._conf = new Conf(text.toString());
+    this._templateText = text.toString();
+    this._conf = new Conf(this._templateText);
+  }
+
+  /**
+   * Restore the template loaded by `setConf`.
+   * Used when the template is generated once at activation (DOSBox-X) and must
+   * not accumulate autoexec lines across runs.
+   */
+  resetConf(): void {
+    if (this._templateText !== null) {
+      this._conf = new Conf(this._templateText);
+    }
   }
 
   updateConf = (

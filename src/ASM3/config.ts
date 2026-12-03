@@ -15,10 +15,9 @@ function masmConfig() {
  */
 export function getEmulator(): DosEmulatorType {
     const raw = masmConfig().get<string>("ASM.emulator", DosEmulatorType.dosbox);
-    if (raw === DosEmulatorType.dosbox) {
-        return DosEmulatorType.dosbox;
-    }
-    return DosEmulatorType.dosbox;
+    return raw === DosEmulatorType.dosboxX
+        ? DosEmulatorType.dosboxX
+        : DosEmulatorType.dosbox;
 }
 
 /** Get the configured assembler type, with MASM → MASM-v5.00 fallback */

@@ -21,7 +21,13 @@ import { emptyFolder, uriUtils } from "../utils/util";
 import { logger } from "../utils/logger";
 import * as statusBar from "./statusBar";
 import * as Diag from "../diagnose/main";
-import { activateDosbox, DOSBox, isBuiltinConf, resolveConfTemplatePath } from "./dosbox/main";
+import {
+    activateDosbox,
+    DOSBox,
+    getDosboxXConfPath,
+    isBuiltinConf,
+    resolveConfTemplatePath,
+} from "./dosbox/main";
 import { activateWin32, resolveMl } from "../win32/ml";
 import { activateJSdos } from "./jsdos/main";
 import { CIManager } from "./jsdos";
@@ -436,7 +442,17 @@ async function resetConfTemplate(
     emulator: DosEmulatorType
 ): Promise<void> {
     if (emulator === DosEmulatorType.dosbox) {
+        // Re-read the file so edits to the user's conf apply immediately
         await box.setConf(resolveConfTemplatePath(context));
+    } else {
+        // DOSBox-X: reload the conf chosen at activation (user file or the
+        // generated localized template) so edits apply and autoexec never piles up
+        const confUri = getDosboxXConfPath();
+        if (confUri) {
+            await box.setConf(confUri);
+        } else {
+            box.resetConf();
+        }
     }
 }
 
@@ -736,9 +752,14 @@ async function startDosbox(
     commands: string[],
     insertPause = false
 ): Promise<void> {
+    const emulator = config.getEmulator();
     const drive = config.getMountDrive();
-    await box.setConf(resolveConfTemplatePath(context));
-    updateDosboxConf(box, DosEmulatorType.dosbox, context);
+    if (emulator === DosEmulatorType.dosbox) {
+        await box.setConf(resolveConfTemplatePath(context));
+    } else {
+        box.resetConf();
+    }
+    updateDosboxConf(box, emulator, context);
     const autoexec = [`mount ${drive} "${dir}"`];
     // `debug` (and the rest of the 16-bit tools) live in the bundled toolchain,
     // not in the user's project folder, so mount it as Y: and add it to PATH.
@@ -833,9 +854,14 @@ export async function activate(context: vscode.ExtensionContext) {
     statusBar.activate(context);
     const jsdos_api = activateJSdos(context);
     const dosbox_api = await activateDosbox(context);
-    // ML 6.15 compiles on Windows; DOSBox is only used to run the result
+    /** Pick the instance that matches the configured emulator. */
+    const pickBox = () =>
+        config.getEmulator() === DosEmulatorType.dosboxX
+            ? dosbox_api.dosboxX
+            : dosbox_api.dosbox;
+    // ML 6.15 compiles on Windows; the emulator is only used to run the result
     const win32 = activateWin32(context, async (exePath, debugMode) => {
-        await runExeInDosbox(dosbox_api.dosbox, context, exePath, debugMode);
+        await runExeInDosbox(pickBox(), context, exePath, debugMode);
     });
     const cis = new CIManager(context);
     const diag = Diag.activate(context);
@@ -846,7 +872,7 @@ export async function activate(context: vscode.ExtensionContext) {
                 const folder =
                     vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath ??
                     path.dirname(uri.fsPath);
-                await openDosboxAt(dosbox_api.dosbox, context, folder);
+                await openDosboxAt(pickBox(), context, folder);
                 return;
             }
             if (compileOnly) {

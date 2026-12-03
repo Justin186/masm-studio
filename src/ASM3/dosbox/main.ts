@@ -107,6 +107,95 @@ export function isBuiltinConf(context: vscode.ExtensionContext): boolean {
   );
 }
 
+/** Conf used by the DOSBox-X instance, remembered so each run can reload it. */
+let activeDosboxXConf: vscode.Uri | null = null;
+
+/** The conf DOSBox-X was activated with (user file or generated template). */
+export function getDosboxXConfPath(): vscode.Uri | null {
+  return activeDosboxXConf;
+}
+
+/** Look for the DOSBox-X conf the user already has on disk. */
+function detectDosboxXConf(): string | null {
+  const candidates: string[] = ["C:\\DOSBox-X\\dosbox-x.conf"];
+  if (process.env.LOCALAPPDATA) {
+    candidates.push(path.join(process.env.LOCALAPPDATA, "DOSBox-X", "dosbox-x.conf"));
+  }
+  if (process.env.APPDATA) {
+    candidates.push(path.join(process.env.APPDATA, "DOSBox-X", "dosbox-x.conf"));
+  }
+  return firstExistingFile(candidates);
+}
+
+/**
+ * Resolve the DOSBox-X conf template.
+ *
+ * Priority: `masmtasm.dosboxX.confPath` → auto-detected user conf → built-in
+ * template. Using the user's own conf keeps their TTF/中文 font, window size
+ * and other settings instead of the English defaults.
+ */
+export function resolveDosboxXConfTemplate(context: vscode.ExtensionContext): {
+  uri: vscode.Uri;
+  userProvided: boolean;
+} {
+  const configured = (
+    vscode.workspace.getConfiguration("masmtasm").get<string>("dosboxX.confPath", "") || ""
+  ).trim();
+  if (configured && nodefs.existsSync(configured)) {
+    return { uri: vscode.Uri.file(configured), userProvided: true };
+  }
+  const detected = detectDosboxXConf();
+  if (detected) {
+    logger.channel(`using system DOSBox-X config: ${detected}\n`);
+    return { uri: vscode.Uri.file(detected), userProvided: true };
+  }
+  const builtin = vscode.Uri.joinPath(
+    context.extensionUri,
+    "resources/dosbox-x/dosbox-x.reference.full.conf"
+  );
+  return { uri: builtin, userProvided: false };
+}
+
+function firstExistingFile(candidates: string[]): string | null {
+  for (const candidate of candidates) {
+    if (candidate && nodefs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+/** Common install locations when the binary is not on PATH. */
+function detectDosboxBinary(): string | null {
+  return firstExistingFile([
+    "C:\\Program Files (x86)\\DOSBox-0.74-3\\DOSBox.exe",
+    "C:\\Program Files\\DOSBox-0.74-3\\DOSBox.exe",
+  ]);
+}
+
+function detectDosboxXBinary(): string | null {
+  return firstExistingFile([
+    "C:\\DOSBox-X\\dosbox-x.exe",
+    "C:\\Program Files\\DOSBox-X\\dosbox-x.exe",
+    "C:\\Program Files (x86)\\DOSBox-X\\dosbox-x.exe",
+  ]);
+}
+
+/**
+ * Replace the bare command name with the detected absolute path, keeping any
+ * extra arguments the user configured.
+ */
+function ensureCommand(cmd: string, name: string, resolved: string | null): string {
+  const trimmed = cmd.trim();
+  if (!resolved) {
+    return trimmed;
+  }
+  if (trimmed === name || trimmed.startsWith(name + " ")) {
+    return `"${resolved}"` + trimmed.slice(name.length);
+  }
+  return trimmed;
+}
+
 function updateDosboxConf(
   box: db.DOSBox,
   confSting: string,
@@ -195,7 +284,7 @@ export async function activateDosbox(context: vscode.ExtensionContext) {
     .getConfiguration("masmtasm")
     .get("command.dosbox");
   const _paths:string[]|undefined=vscode.workspace.getConfiguration("masmtasm").get("paths.dosbox");
-  const cmd = _cmd ? _cmd : "dosbox";
+  const cmd = ensureCommand(_cmd ? _cmd : "dosbox", "dosbox", detectDosboxBinary());
   const confpath = vscode.Uri.joinPath(getStorageBasePath(context), "dosbox.conf");
   const dosbox = new db.DOSBox(cmd, confpath);
   if(_paths){
@@ -208,7 +297,11 @@ export async function activateDosbox(context: vscode.ExtensionContext) {
     .getConfiguration("masmtasm")
     .get("command.dosboxX");
   const _xpaths:string[]|undefined=vscode.workspace.getConfiguration("masmtasm").get("paths.dosboxX");
-  const xcmd = _xcmd ? _xcmd : "dosbox-x";
+  const xcmd = ensureCommand(
+    _xcmd ? _xcmd : "dosbox-x -nopromptfolder",
+    "dosbox-x",
+    detectDosboxXBinary()
+  );
   const xconfpath = vscode.Uri.joinPath(
     getStorageBasePath(context),
     "dosbox-x.conf"
@@ -219,7 +312,11 @@ export async function activateDosbox(context: vscode.ExtensionContext) {
   }
 
 
-  let confPath=await createDosboxXlocalConf(context,dosboxConfigurationFile.boxX);
+  const xTemplate = resolveDosboxXConfTemplate(context);
+  const confPath = xTemplate.userProvided
+    ? xTemplate.uri
+    : await createDosboxXlocalConf(context, dosboxConfigurationFile.boxX);
+  activeDosboxXConf = confPath;
   await dosboxX.setConf(confPath);
   nodefs.mkdirSync(context.logUri.fsPath, { recursive: true });
   const dosboxXlog = vscode.Uri.joinPath(context.logUri, "dosbox-x.log");
