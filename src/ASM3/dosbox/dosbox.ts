@@ -46,6 +46,7 @@ export class DOSBox {
     value: string | number | boolean
   ) => this._conf.update(section, key, value);
   updateAutoexec = (context: string[]) => this._conf.updateAutoexec(context);
+  appendAutoexec = (context: string[]) => this._conf.appendAutoexec(context);
 
   async run(params?: string[], cpHandler?: (p: cp.ChildProcess) => void) {
     const text = new TextEncoder().encode(this._conf.toString());

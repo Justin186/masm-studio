@@ -84,8 +84,8 @@ class ExtensionConfiguration {
         if (Object.keys(this.actions).includes(asmType)) {
             return asmType;
         } else {
-            if (asmType === 'MASM' && Object.keys(this.actions).includes('MASM-v6.11')) {
-                return 'MASM-v6.11';
+            if (asmType === 'MASM' && Object.keys(this.actions).includes('MASM-v5.00')) {
+                return 'MASM-v5.00';
             }
             vscode.window.showErrorMessage(`${asmType} is not defined in "masmtasm.ASM.actions"`);
             throw new Error(`${asmType} is not defined in "masmtasm.ASM.actions"`);

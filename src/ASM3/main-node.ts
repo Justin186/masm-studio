@@ -21,7 +21,8 @@ import { emptyFolder, uriUtils } from "../utils/util";
 import { logger } from "../utils/logger";
 import * as statusBar from "./statusBar";
 import * as Diag from "../diagnose/main";
-import { activateDosbox, DOSBox } from "./dosbox/main";
+import { activateDosbox, DOSBox, isBuiltinConf, resolveConfTemplatePath } from "./dosbox/main";
+import { activateWin32, resolveMl } from "../win32/ml";
 import { activateJSdos } from "./jsdos/main";
 import { CIManager } from "./jsdos";
 import { runJsdos, resolveFile, resolveBundleData, logAction, loadDosasmConfig, type DosasmConfig } from "./run";
@@ -70,6 +71,50 @@ interface DosboxContext {
     resolvedAction: DosasmAction | null;
     bundleFolderMap: Map<string, string>;
     logMountFolder: string | null;
+    /** True when D: is the real on-disk directory instead of an isolated copy. */
+    directMount: boolean;
+}
+
+/** Case-insensitive containment check, matching Windows path semantics. */
+function isPathInside(parent: string, child: string): boolean {
+    const p = path.resolve(parent).toLowerCase();
+    const c = path.resolve(child).toLowerCase();
+    return c === p || c.startsWith(p.endsWith(path.sep) ? p : p + path.sep);
+}
+
+/**
+ * Force the workspace mount and the drive switch onto `drive`.
+ * Only commands referencing `${seperateSpaceFolder}` (or a bare drive switch /
+ * `cd x:\`) are rewritten, so the assembler bundle mounted on C: stays intact.
+ */
+function applyMountDrive(cmd: string, drive: string): string {
+    const d = drive.toLowerCase();
+    const mount = cmd.match(/^(\s*mount\s+)([a-zA-Z])(\s+)(.+)$/i);
+    if (mount && mount[4].includes("${seperateSpaceFolder}")) {
+        return `${mount[1]}${d}${mount[3]}${mount[4]}`;
+    }
+    const driveOnly = cmd.match(/^(\s*)([a-zA-Z]):(\s*)$/);
+    if (driveOnly) {
+        return `${driveOnly[1]}${d}:${driveOnly[3]}`;
+    }
+    const cd = cmd.match(/^(\s*cd\s+)([a-zA-Z])(:.*)$/i);
+    if (cd) {
+        return `${cd[1]}${d}${cd[3]}`;
+    }
+    return cmd;
+}
+
+/**
+ * Directory that becomes D: when mounting the real workspace.
+ * Prefer the workspace folder so sub-directories stay reachable, and fall back
+ * to the directory containing the file when it is outside any workspace.
+ */
+function resolveMountFolder(fileUri: vscode.Uri): vscode.Uri {
+    const folder = vscode.workspace.getWorkspaceFolder(fileUri);
+    if (folder && fileUri.fsPath.startsWith(folder.uri.fsPath)) {
+        return folder.uri;
+    }
+    return vscode.Uri.file(path.dirname(fileUri.fsPath));
 }
 
 /**
@@ -90,7 +135,23 @@ async function makeDosboxContext(
 
     const storageBase = getStorageBasePath(context);
     const timeStamp = Date.now().toString();
-    const seperateSpaceFolder = uriUtils.joinPath(storageBase, "workspace");
+    // `direct`: mount the real directory so that the DOS environment matches a
+    // manually launched DOSBox; `copy`: historical isolated workspace.
+    // A dosasm.jsonc always wins because it controls every mount command itself.
+    const directMount = !cfg && config.getMountMode() === "direct";
+    const customMountPath = config.getMountPath();
+    const useCustomMount =
+        customMountPath.length > 0 && isPathInside(customMountPath, resolved.uri.fsPath);
+    if (directMount && customMountPath.length > 0 && !useCustomMount) {
+        logger.channel(
+            `ASM.mountPath (${customMountPath}) does not contain the active file, falling back to the workspace root\n`
+        );
+    }
+    const seperateSpaceFolder = directMount
+        ? useCustomMount
+            ? vscode.Uri.file(customMountPath)
+            : resolveMountFolder(resolved.uri)
+        : uriUtils.joinPath(storageBase, "workspace");
 
     const resolvedAction = cfg ? resolveOverwrite(cfg.action, config.getEmulator()) : null;
     const copyFileAs = resolvedAction?.copyFileAs ?? undefined;
@@ -100,17 +161,26 @@ async function makeDosboxContext(
     // - `null`: Do not copy; rely on mount commands to make the original file accessible
     // - string: Copy to this path relative to ${seperateSpaceFolder}; DOS path is determined by mount d command
     // - `undefined`: Copy with default filename (TEST.<EXT> for DOSBox)
-    const fileCopyUri = copyFileAs === null
+    const fileCopyUri = directMount
         ? null
-        : copyFileAs
-            ? uriUtils.joinPath(seperateSpaceFolder, copyFileAs)
-            : uriUtils.joinPath(seperateSpaceFolder, ("test" + uriUtils.extname(resolved.uri)).toUpperCase());
+        : copyFileAs === null
+            ? null
+            : copyFileAs
+                ? uriUtils.joinPath(seperateSpaceFolder, copyFileAs)
+                : uriUtils.joinPath(seperateSpaceFolder, ("test" + uriUtils.extname(resolved.uri)).toUpperCase());
 
     return {
         actionType,
         fileUri: resolved.uri,
         doc: resolved.doc,
-        assemblyToolsFolder: uriUtils.joinPath(storageBase, "bundles", config.getAssembler()),
+        // MASM 5.00 mounts the bundled toolchain folder itself (mounted as C:),
+        // so its logs / archived files live there instead of a bundle folder.
+        assemblyToolsFolder:
+            config.getAssembler() === "MASM-v5.00"
+                ? vscode.Uri.file(
+                      path.join(context.extensionUri.fsPath, "resources", "toolchains", "MASM5")
+                  )
+                : uriUtils.joinPath(storageBase, "bundles", config.getAssembler()),
         logFileName: timeStamp.substring(timeStamp.length - 5) + ".log".toUpperCase(),
         fileCopyUri,
         seperateSpaceFolder,
@@ -118,6 +188,7 @@ async function makeDosboxContext(
         resolvedAction,
         bundleFolderMap: new Map(),
         logMountFolder: null,
+        directMount,
     };
 }
 
@@ -186,7 +257,8 @@ function buildDosboxAutoexec(
     cfg: DosasmConfig | null,
     ctx: DosboxContext,
     context: vscode.ExtensionContext,
-    insertPause?: boolean
+    insertPause?: boolean,
+    compileOnly?: boolean
 ): string[] {
     const autoexec: string[] = [];
 
@@ -257,7 +329,11 @@ function buildDosboxAutoexec(
 
         autoexec.push(...(ctx.resolvedAction?.before ?? []).map(expandDosboxCmd));
 
-        const commands = getCommands(actionType, ctx.resolvedAction);
+        // `compile only`: drop the trailing "run the program" command
+        const commands = [...getCommands(actionType, ctx.resolvedAction)];
+        if (compileOnly && commands.length > 0) {
+            commands.pop();
+        }
         for (const cmd of commands) {
             let r = expandDosboxCmd(cmd);
             autoexec.push(r);
@@ -266,14 +342,16 @@ function buildDosboxAutoexec(
         // Default single-file mode: mount commands must be explicitly defined in `before`
         const action = config.resolveOverwrite(config.getAction());
         const fileUri = ctx.fileCopyUri ?? ctx.fileUri;
+        // `direct` mount honours ASM.mountDrive; an isolated copy always lives on D:
+        const drive = ctx.directMount ? config.getMountDrive().toUpperCase() : "D";
         const rel = path.relative(ctx.seperateSpaceFolder.fsPath, fileUri.fsPath);
-        const fileInDosbox = path.win32.resolve("D:\\", rel);
+        const fileInDosbox = path.win32.resolve(drive + ":\\", rel);
         const fileOSParsed = path.parse(ctx.fileUri.fsPath);
         const vars: ExpandVars = {
             file: fileInDosbox,
             filename: fileInDosbox.replace(path.parse(fileInDosbox).ext, ""),
-            filefolder: path.parse(fileInDosbox).dir ? path.parse(fileInDosbox).dir + "\\" : "D:\\",
-            fileDisk: "D",
+            filefolder: path.parse(fileInDosbox).dir ? path.parse(fileInDosbox).dir + "\\" : drive + ":\\",
+            fileDisk: drive,
             fileOS: ctx.fileUri.fsPath,
             fileOSname: ctx.fileUri.fsPath.replace(fileOSParsed.ext, ""),
             fileOSfolder: fileOSParsed.dir ? fileOSParsed.dir + "\\" : "",
@@ -283,9 +361,19 @@ function buildDosboxAutoexec(
             logfile: "C:\\" + ctx.logFileName,
         };
 
+        // Bundled 16-bit toolchain, used as a fallback when the mounted
+        // directory has no masm.exe / link.exe of its own.
+        const toolchainDir = path.join(
+            context.extensionUri.fsPath,
+            "resources",
+            "toolchains",
+            "MASM5"
+        );
         if (action.before) {
             for (const cmd of action.before) {
-                let r = expandCommand(cmd, vars);
+                const withDrive = ctx.directMount ? applyMountDrive(cmd, drive) : cmd;
+                const withToolchain = withDrive.replace(/\$\{toolchain\}/g, toolchainDir);
+                let r = expandCommand(withToolchain, vars);
                 // Track mount folder for logfile placement
                 const mountMatch = r.match(/^\s*mount\s+([a-zA-Z])\s+(.+)/i);
                 if (mountMatch) {
@@ -306,7 +394,11 @@ function buildDosboxAutoexec(
             }
         }
 
-        const commands = getCommands(actionType, null);
+        // `compile only`: drop the trailing "run the program" command
+        const commands = [...getCommands(actionType, null)];
+        if (compileOnly && commands.length > 0) {
+            commands.pop();
+        }
         for (const cmd of commands) {
             let r = expandCommand(cmd, vars);
             autoexec.push(r);
@@ -333,7 +425,57 @@ function buildDosboxAutoexec(
 
 // ─── DOSBox Configuration Update ─────────────────────────────────────
 
-function updateDosboxConf(box: DOSBox, emulator: DosEmulatorType): void {
+/**
+ * Reload the conf template before every run.
+ * DOSBox (0.74) honours `masmtasm.dosbox.confPath`; DOSBox-X keeps its own
+ * built-in template for now.
+ */
+async function resetConfTemplate(
+    context: vscode.ExtensionContext,
+    box: DOSBox,
+    emulator: DosEmulatorType
+): Promise<void> {
+    if (emulator === DosEmulatorType.dosbox) {
+        await box.setConf(resolveConfTemplatePath(context));
+    }
+}
+
+/** Apply the generated commands according to `masmtasm.dosbox.confAutoexec`. */
+function applyAutoexec(box: DOSBox, autoexec: string[]): void {
+    if (config.getDosboxConfAutoexecMode() === "append") {
+        box.appendAutoexec(autoexec);
+    } else {
+        box.updateAutoexec(autoexec);
+    }
+}
+
+/**
+ * Whether the user explicitly set `masmtasm.dosbox.config` / `dosboxX.config`.
+ * When a custom conf file is in use and nothing was set explicitly, the
+ * built-in defaults (e.g. `sdl.windowresolution`) must not overwrite the user's
+ * own `[sdl]` settings.
+ */
+function hasExplicitConfOverrides(emulator: DosEmulatorType): boolean {
+    const key = emulator === DosEmulatorType.dosboxX ? "dosboxX.config" : "dosbox.config";
+    const inspected = vscode.workspace.getConfiguration("masmtasm").inspect(key);
+    if (!inspected) return false;
+    return Boolean(
+        inspected.globalValue || inspected.workspaceValue || inspected.workspaceFolderValue
+    );
+}
+
+function updateDosboxConf(
+    box: DOSBox,
+    emulator: DosEmulatorType,
+    context: vscode.ExtensionContext
+): void {
+    if (
+        emulator === DosEmulatorType.dosbox &&
+        !isBuiltinConf(context) &&
+        !hasExplicitConfOverrides(emulator)
+    ) {
+        return;
+    }
     const dosboxConf = config.getDosboxConfig(emulator);
     if (dosboxConf) {
         for (const id in dosboxConf) {
@@ -359,17 +501,21 @@ function updateDosboxConf(box: DOSBox, emulator: DosEmulatorType): void {
 async function runDosbox(
     context: vscode.ExtensionContext,
     ctx: DosboxContext,
-    box: DOSBox
+    box: DOSBox,
+    compileOnly = false
 ): Promise<{ message: string; result: string }> {
     logAction(ctx.actionType, ctx.fileUri.fsPath);
 
     // Archive previous log files to logs/ subfolder
     archiveLogFiles(ctx.assemblyToolsFolder.fsPath);
 
-    // Prepare the isolated directory
-    await emptyFolder(ctx.seperateSpaceFolder);
-    if (ctx.fileCopyUri) {
-        await vscode.workspace.fs.copy(ctx.fileUri, ctx.fileCopyUri);
+    // `direct` mount: never clear or copy into the real workspace
+    if (!ctx.directMount) {
+        // Prepare the isolated directory
+        await emptyFolder(ctx.seperateSpaceFolder);
+        if (ctx.fileCopyUri) {
+            await vscode.workspace.fs.copy(ctx.fileUri, ctx.fileCopyUri);
+        }
     }
 
     // Extract bundles (jsonc mode)
@@ -377,10 +523,16 @@ async function runDosbox(
         ctx.bundleFolderMap = await extractConfigBundles(ctx.resolvedAction!, context, box);
     }
 
-    // Extract default bundle (single-file mode)
+    // Extract default bundle (single-file mode). Actions without a
+    // `${<built-in>/...}` reference (e.g. MASM-v5.00 uses the bundled toolchain
+    // folder directly) have nothing to extract.
     if (!ctx.config) {
-        const bundleData = await resolveBundleData(context, null);
-        await box.fromBundle(bundleData, ctx.assemblyToolsFolder, false);
+        try {
+            const bundleData = await resolveBundleData(context, null);
+            await box.fromBundle(bundleData, ctx.assemblyToolsFolder, false);
+        } catch (e) {
+            logger.channel(`no bundle to extract: ${(e as Error).message}\n`);
+        }
     }
 
     // Kill any previous DOSBox process before starting
@@ -388,10 +540,15 @@ async function runDosbox(
     // Small delay to ensure previous process has exited
     await new Promise(r => setTimeout(r, 100));
 
+    // Reload the configuration template on every run: user edits to the config
+    // file take effect immediately, and repeated runs never accumulate autoexec
+    // lines (append mode would otherwise grow the file each time).
+    await resetConfTemplate(context, box, config.getEmulator());
+
     // Build and set autoexec
-    const autoexec = buildDosboxAutoexec(ctx.actionType, ctx.config, ctx, context, true);
-    updateDosboxConf(box, config.getEmulator());
-    box.updateAutoexec(autoexec);
+    const autoexec = buildDosboxAutoexec(ctx.actionType, ctx.config, ctx, context, true, compileOnly);
+    updateDosboxConf(box, config.getEmulator(), context);
+    applyAutoexec(box, autoexec);
 
     // Determine logfile folder from mount commands
     if (ctx.logMountFolder === null) {
@@ -467,17 +624,21 @@ async function runDosbox(
 async function runDosboxX(
     context: vscode.ExtensionContext,
     ctx: DosboxContext,
-    box: DOSBox
+    box: DOSBox,
+    compileOnly = false
 ): Promise<{ message: string; result: string }> {
     logAction(ctx.actionType, ctx.fileUri.fsPath);
 
     // Archive previous log files to logs/ subfolder
     archiveLogFiles(ctx.assemblyToolsFolder.fsPath);
 
-    // Prepare the isolated directory
-    await emptyFolder(ctx.seperateSpaceFolder);
-    if (ctx.fileCopyUri) {
-        await vscode.workspace.fs.copy(ctx.fileUri, ctx.fileCopyUri);
+    // `direct` mount: never clear or copy into the real workspace
+    if (!ctx.directMount) {
+        // Prepare the isolated directory
+        await emptyFolder(ctx.seperateSpaceFolder);
+        if (ctx.fileCopyUri) {
+            await vscode.workspace.fs.copy(ctx.fileUri, ctx.fileCopyUri);
+        }
     }
 
     // Extract bundles (jsonc mode)
@@ -485,10 +646,16 @@ async function runDosboxX(
         ctx.bundleFolderMap = await extractConfigBundles(ctx.resolvedAction!, context, box);
     }
 
-    // Extract default bundle (single-file mode)
+    // Extract default bundle (single-file mode). Actions without a
+    // `${<built-in>/...}` reference (e.g. MASM-v5.00 uses the bundled toolchain
+    // folder directly) have nothing to extract.
     if (!ctx.config) {
-        const bundleData = await resolveBundleData(context, null);
-        await box.fromBundle(bundleData, ctx.assemblyToolsFolder, false);
+        try {
+            const bundleData = await resolveBundleData(context, null);
+            await box.fromBundle(bundleData, ctx.assemblyToolsFolder, false);
+        } catch (e) {
+            logger.channel(`no bundle to extract: ${(e as Error).message}\n`);
+        }
     }
 
     // Kill any previous DOSBox process before starting
@@ -496,10 +663,15 @@ async function runDosboxX(
     // Small delay to ensure previous process has exited
     await new Promise(r => setTimeout(r, 100));
 
+    // Reload the configuration template on every run: user edits to the config
+    // file take effect immediately, and repeated runs never accumulate autoexec
+    // lines (append mode would otherwise grow the file each time).
+    await resetConfTemplate(context, box, config.getEmulator());
+
     // Build and set autoexec
-    const autoexec = buildDosboxAutoexec(ctx.actionType, ctx.config, ctx, context, true);
-    updateDosboxConf(box, config.getEmulator());
-    box.updateAutoexec(autoexec);
+    const autoexec = buildDosboxAutoexec(ctx.actionType, ctx.config, ctx, context, true, compileOnly);
+    updateDosboxConf(box, config.getEmulator(), context);
+    applyAutoexec(box, autoexec);
 
     // Determine logfile folder from mount commands
     if (ctx.logMountFolder === null) {
@@ -550,6 +722,106 @@ async function runDosboxX(
 
 
 
+// ─── ML 6.15 (Windows) → DOSBox bridge ──────────────────────────
+
+/**
+ * Mount `dir` on the configured drive and run `commands` in DOSBox.
+ * Reuses the same conf template / autoexec policy as the normal DOSBox flow,
+ * so the window looks exactly like a manual launch.
+ */
+async function startDosbox(
+    box: DOSBox,
+    context: vscode.ExtensionContext,
+    dir: string,
+    commands: string[],
+    insertPause = false
+): Promise<void> {
+    const drive = config.getMountDrive();
+    await box.setConf(resolveConfTemplatePath(context));
+    updateDosboxConf(box, DosEmulatorType.dosbox, context);
+    const autoexec = [`mount ${drive} "${dir}"`];
+    // `debug` (and the rest of the 16-bit tools) live in the bundled toolchain,
+    // not in the user's project folder, so mount it as Y: and add it to PATH.
+    const mlPath = resolveMl(context);
+    if (mlPath) {
+        autoexec.push(`mount y "${path.dirname(mlPath)}"`);
+        autoexec.push("PATH %PATH%;Y:\\");
+    }
+    const runCommands = commands.filter((c) => c.length > 0);
+    autoexec.push(`${drive}:`, ...runCommands);
+    if (insertPause && runCommands.length > 0) {
+        switch (config.getDosboxRun()) {
+            case "exit":
+                autoexec.push("exit");
+                break;
+            case "pause":
+                autoexec.push("pause", "exit");
+                break;
+            case "choose":
+                autoexec.push(
+                    "@choice Do you need to keep the DOSBox",
+                    "@IF ERRORLEVEL 2 exit",
+                    "@IF ERRORLEVEL 1 echo on"
+                );
+                break;
+            // "keep": leave the window on the DOS prompt
+        }
+    }
+    if (config.getDosboxConfAutoexecMode() === "append") {
+        box.appendAutoexec(autoexec);
+    } else {
+        box.updateAutoexec(autoexec);
+    }
+    box.kill();
+    await new Promise((r) => setTimeout(r, 100));
+    // Not awaited: the DOSBox window has to stay open for the user
+    box.run().catch((e) => logger.error(String(e)));
+}
+
+/** Run a freshly compiled 16-bit executable in DOSBox. */
+async function runExeInDosbox(
+    box: DOSBox,
+    context: vscode.ExtensionContext,
+    exePath: string,
+    debugMode: boolean
+): Promise<void> {
+    const exeDir = path.dirname(exePath);
+    const name = path.basename(exePath).toUpperCase();
+    // Mount the same root the normal DOSBox flow uses (ASM.mountPath → workspace
+    // root → file directory), then cd into the program's folder. This keeps D:
+    // identical whether you run MASM-v5.00 or MASM-v6.15.
+    const customMount = config.getMountPath();
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(exePath))?.uri.fsPath;
+    const mountRoot =
+        customMount && isPathInside(customMount, exePath)
+            ? customMount
+            : folder && isPathInside(folder, exePath)
+              ? folder
+              : exeDir;
+    let rel = path.relative(mountRoot, exeDir);
+    // DOS `cd` does not understand quotes, so use a full path to the program
+    // instead of changing directory.
+    let root = mountRoot;
+    if (rel.includes(" ")) {
+        // spacess can't be expressed on a DOS command line: mount the program
+        // folder directly so the exe name alone is enough
+        root = exeDir;
+        rel = "";
+    }
+    const dosDir = rel.length > 0 ? `${config.getMountDrive().toUpperCase()}:\\${rel}` : `${config.getMountDrive().toUpperCase()}:`;
+    const target = `${dosDir}\\${name}`;
+    await startDosbox(box, context, root, [debugMode ? `debug ${target}` : target], true);
+}
+
+/** Open DOSBox in `dir` without running anything (MASM-v6.15 "open emulator"). */
+async function openDosboxAt(
+    box: DOSBox,
+    context: vscode.ExtensionContext,
+    dir: string
+): Promise<void> {
+    await startDosbox(box, context, dir, []);
+}
+
 // ─── Entry Point ─────────────────────────────────────────────────
 
 /**
@@ -561,10 +833,31 @@ export async function activate(context: vscode.ExtensionContext) {
     statusBar.activate(context);
     const jsdos_api = activateJSdos(context);
     const dosbox_api = await activateDosbox(context);
+    // ML 6.15 compiles on Windows; DOSBox is only used to run the result
+    const win32 = activateWin32(context, async (exePath, debugMode) => {
+        await runExeInDosbox(dosbox_api.dosbox, context, exePath, debugMode);
+    });
     const cis = new CIManager(context);
     const diag = Diag.activate(context);
 
-    async function handleAction(actionType: ActionType, uri: vscode.Uri) {
+    async function handleAction(actionType: ActionType, uri: vscode.Uri, compileOnly = false) {
+        if (config.getAssembler() === "MASM-v6.15") {
+            if (actionType === ActionType.open) {
+                const folder =
+                    vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath ??
+                    path.dirname(uri.fsPath);
+                await openDosboxAt(dosbox_api.dosbox, context, folder);
+                return;
+            }
+            if (compileOnly) {
+                await win32.build(uri);
+            } else if (actionType === ActionType.run) {
+                await win32.run(uri);
+            } else {
+                await win32.debug(uri);
+            }
+            return;
+        }
         const emulator = config.getEmulator();
 
         // DOSBox path
@@ -572,7 +865,7 @@ export async function activate(context: vscode.ExtensionContext) {
             const box = dosbox_api.dosbox;
             const config = await loadDosasmConfig(uri);
             const ctx = await makeDosboxContext(actionType, uri, context, config);
-            const runResult = await runDosbox(context, ctx, box);
+            const runResult = await runDosbox(context, ctx, box, compileOnly);
             const diagResult = await Diag.messageDiagnose(runResult.message, ctx.doc, diag);
             return { message: runResult.message, error: diagResult.error, warn: diagResult.warn, result: runResult.result };
         }
@@ -582,7 +875,7 @@ export async function activate(context: vscode.ExtensionContext) {
             const box = dosbox_api.dosboxX;
             const config = await loadDosasmConfig(uri);
             const ctx = await makeDosboxContext(actionType, uri, context, config);
-            const runResult = await runDosboxX(context, ctx, box);
+            const runResult = await runDosboxX(context, ctx, box, compileOnly);
             const diagResult = await Diag.messageDiagnose(runResult.message, ctx.doc, diag);
             return { message: runResult.message, error: diagResult.error, warn: diagResult.warn, result: runResult.result };
         }
@@ -595,8 +888,13 @@ export async function activate(context: vscode.ExtensionContext) {
     }
 
     context.subscriptions.push(
-        vscode.commands.registerCommand("masm-tasm.openEmulator", (uri: vscode.Uri) => handleAction(ActionType.open, uri)),
-        vscode.commands.registerCommand("masm-tasm.runASM", (uri: vscode.Uri) => handleAction(ActionType.run, uri)),
-        vscode.commands.registerCommand("masm-tasm.debugASM", (uri: vscode.Uri) => handleAction(ActionType.debug, uri))
+        vscode.commands.registerCommand("masm-studio.openEmulator", (uri: vscode.Uri) => handleAction(ActionType.open, uri)),
+        vscode.commands.registerCommand("masm-studio.runASM", (uri: vscode.Uri) => handleAction(ActionType.run, uri)),
+        vscode.commands.registerCommand("masm-studio.debugASM", (uri: vscode.Uri) => handleAction(ActionType.debug, uri)),
+        vscode.commands.registerCommand("masm-studio.compileASM", (uri: vscode.Uri) =>
+            handleAction(ActionType.run, uri, true)
+        ),
+        vscode.commands.registerCommand("masm-studio.buildWin32", (uri: vscode.Uri) => win32.build(uri)),
+        vscode.commands.registerCommand("masm-studio.runWin32", (uri: vscode.Uri) => win32.run(uri))
     );
 }

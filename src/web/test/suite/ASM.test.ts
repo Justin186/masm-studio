@@ -32,7 +32,7 @@ export const testAsmCommand = function ([file, shouldErr]: [string, number], emu
 
 			//assert the extension activated and command contributed
 			const vscodecmds = await vscode.commands.getCommands(true);
-			const cmd = 'masm-tasm.runASM';
+			const cmd = 'masm-studio.runASM';
 			if (!vscodecmds.includes(cmd)) {
 				await vscode.extensions.getExtension('xsro.masm-tasm')?.activate();
 			}

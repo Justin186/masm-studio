@@ -210,7 +210,7 @@ export class CIManager {
     }
 
     constructor(public context: vscode.ExtensionContext) {
-        context.subscriptions.push(vscode.commands.registerCommand('masm-tasm.show-jsdos', () => {
+        context.subscriptions.push(vscode.commands.registerCommand('masm-studio.show-jsdos', () => {
             this.panel = show_webview(this, context);
             this.panel.onDidDispose(() => this.panel = undefined);
         }));

@@ -30,8 +30,8 @@ export async function activate(context: vscode.ExtensionContext) {
     }
 
     context.subscriptions.push(
-        vscode.commands.registerCommand("masm-tasm.openEmulator", (uri: vscode.Uri) => handleAction(ActionType.open, uri)),
-        vscode.commands.registerCommand("masm-tasm.runASM", (uri: vscode.Uri) => handleAction(ActionType.run, uri)),
-        vscode.commands.registerCommand("masm-tasm.debugASM", (uri: vscode.Uri) => handleAction(ActionType.debug, uri))
+        vscode.commands.registerCommand("masm-studio.openEmulator", (uri: vscode.Uri) => handleAction(ActionType.open, uri)),
+        vscode.commands.registerCommand("masm-studio.runASM", (uri: vscode.Uri) => handleAction(ActionType.run, uri)),
+        vscode.commands.registerCommand("masm-studio.debugASM", (uri: vscode.Uri) => handleAction(ActionType.debug, uri))
     );
 }

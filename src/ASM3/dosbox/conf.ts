@@ -88,6 +88,28 @@ export class Conf {
       this._target.push("[autoexec]", ...context);
     }
   }
+  /**
+   * Append commands to the end of the existing `[autoexec]` section without
+   * touching what the user already wrote there.
+   */
+  appendAutoexec(context: string[]) {
+    const idx = this._target.findIndex(
+      (val) => val.trim().toLowerCase() === "[autoexec]"
+    );
+    if (idx >= 0) {
+      let end = this._target.length;
+      for (let i = idx + 1; i < this._target.length; i++) {
+        if (this._target[i].trim().startsWith("[")) {
+          end = i;
+          break;
+        }
+      }
+      this._target.splice(end, 0, ...context);
+    } else {
+      this._target.push("[autoexec]", ...context);
+    }
+  }
+
   toString() {
     return this._target.join(this.eol);
   }

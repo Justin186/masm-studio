@@ -27,7 +27,7 @@ export function activate(context: vscode.ExtensionContext) {
     }
 
     const diag = new AssemblerMessageDiagnose();
-    const disposable = vscode.commands.registerCommand('masm-tasm.cleanalldiagnose', () => diag.clean());
+    const disposable = vscode.commands.registerCommand('masm-studio.cleanalldiagnose', () => diag.clean());
     context.subscriptions.push(disposable);
 
     return diag;

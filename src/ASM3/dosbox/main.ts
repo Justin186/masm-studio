@@ -3,14 +3,130 @@ import * as db from "./dosbox";
 import * as cp from "child_process";
 import { Conf } from "./conf";
 import * as nodefs from "fs";
+import * as path from "path";
 import { logger } from "../../utils/logger";
 import { getStorageBasePath } from "../config";
 export { DOSBox } from "./dosbox";
 
 const fs = vscode.workspace.fs;
 
-function updateDosboxConf(box: db.DOSBox, confSting: string) {
-  const settings = vscode.workspace.getConfiguration("masm-tasm");
+/** Cached auto-detected config path, used to log it only once. */
+let detectedConfPath: string | null = null;
+
+/**
+ * Look for the DOSBox config the user already has on disk.
+ * DOSBox 0.74 on Windows writes it to `%LOCALAPPDATA%\DOSBox\dosbox-<ver>.conf`.
+ */
+function detectSystemDosboxConf(): string | null {
+  if (process.platform !== "win32") {
+    return null;
+  }
+  const dirs = [
+    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "DOSBox") : "",
+    process.env.APPDATA ? path.join(process.env.APPDATA, "DOSBox") : "",
+    process.env.USERPROFILE
+      ? path.join(process.env.USERPROFILE, "AppData", "Local", "DOSBox")
+      : "",
+  ].filter((dir) => dir.length > 0);
+
+  const candidates: { file: string; mtime: number }[] = [];
+  for (const dir of dirs) {
+    if (!nodefs.existsSync(dir)) {
+      continue;
+    }
+    let entries: string[];
+    try {
+      entries = nodefs.readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const lower = entry.toLowerCase();
+      if (!lower.startsWith("dosbox") || !lower.endsWith(".conf")) {
+        continue;
+      }
+      const full = path.join(dir, entry);
+      try {
+        candidates.push({ file: full, mtime: nodefs.statSync(full).mtimeMs });
+      } catch {
+        // unreadable entry: ignore
+      }
+    }
+  }
+  if (candidates.length === 0) {
+    return null;
+  }
+  // Prefer the most recently used config when several versions are installed
+  candidates.sort((a, b) => b.mtime - a.mtime);
+  return candidates[0].file;
+}
+
+/**
+ * Resolve the DOSBox configuration template.
+ *
+ * Priority: explicit `masmtasm.dosbox.confPath` → auto-detected system config
+ * → built-in template. `builtin` forces the bundled template.
+ */
+export function resolveConfTemplatePath(
+  context: vscode.ExtensionContext
+): vscode.Uri {
+  const builtin = vscode.Uri.joinPath(
+    context.extensionUri,
+    "resources/dosbox/dosbox-0.74.conf"
+  );
+  const custom = vscode.workspace
+    .getConfiguration("masmtasm")
+    .get<string>("dosbox.confPath", "")
+    .trim();
+  if (custom) {
+    return custom.toLowerCase() === "builtin" ? builtin : vscode.Uri.file(custom);
+  }
+
+  const detected = detectSystemDosboxConf();
+  if (detected) {
+    if (detectedConfPath !== detected) {
+      detectedConfPath = detected;
+      logger.channel(`using system DOSBox config: ${detected}\n`);
+    }
+    return vscode.Uri.file(detected);
+  }
+  return builtin;
+}
+
+/**
+ * True when the bundled template is in use, i.e. neither `dosbox.confPath` nor
+ * an auto-detected system config is available.
+ */
+export function isBuiltinConf(context: vscode.ExtensionContext): boolean {
+  return (
+    resolveConfTemplatePath(context).fsPath ===
+    vscode.Uri.joinPath(
+      context.extensionUri,
+      "resources/dosbox/dosbox-0.74.conf"
+    ).fsPath
+  );
+}
+
+function updateDosboxConf(
+  box: db.DOSBox,
+  confSting: string,
+  context: vscode.ExtensionContext
+) {
+  const settings = vscode.workspace.getConfiguration("masmtasm");
+  // Only the bundled template receives the extension's default overrides.
+  // A user/system conf keeps its own [sdl]/[cpu]/... settings, because those
+  // are exactly what the user configured (window size, output driver, cycles…).
+  if (confSting === "dosbox.config" && !isBuiltinConf(context)) {
+    const inspected = settings.inspect(confSting);
+    const explicit = Boolean(
+      inspected?.globalValue ||
+        inspected?.workspaceValue ||
+        inspected?.workspaceFolderValue
+    );
+    if (!explicit) {
+      return;
+    }
+  }
   const dosboxConf: { [id: string]: string } | undefined =
     settings.get(confSting);
   if (dosboxConf) {
@@ -86,7 +202,7 @@ export async function activateDosbox(context: vscode.ExtensionContext) {
     dosbox.paths=_paths;
   }
 
-  await dosbox.setConf(dosboxConfigurationFile.box);
+  await dosbox.setConf(resolveConfTemplatePath(context));
 
   const _xcmd: string | undefined = vscode.workspace
     .getConfiguration("masmtasm")
@@ -110,25 +226,25 @@ export async function activateDosbox(context: vscode.ExtensionContext) {
   dosboxX.updateConf("log", "logfile", dosboxXlog.fsPath);
   logger.channel("dosbox-x log at: " + dosboxXlog.fsPath + "\n");
 
-  updateDosboxConf(dosbox, "dosbox.config");
-  updateDosboxConf(dosboxX, "dosboxX.config");
+  updateDosboxConf(dosbox, "dosbox.config", context);
+  updateDosboxConf(dosboxX, "dosboxX.config", context);
   vscode.workspace.onDidChangeConfiguration((e) => {
-    if (e.affectsConfiguration("masm-tasm.dosbox.config")) {
-      updateDosboxConf(dosbox, "dosbox.config");
+    if (e.affectsConfiguration("masmtasm.dosbox.config")) {
+      updateDosboxConf(dosbox, "dosbox.config", context);
     }
-    if (e.affectsConfiguration("masm-tasm.dosboxX.config")) {
-      updateDosboxConf(dosboxX, "dosboxX.config");
+    if (e.affectsConfiguration("masmtasm.dosboxX.config")) {
+      updateDosboxConf(dosboxX, "dosboxX.config", context);
     }
   });
 
   let disposable1 = vscode.commands.registerCommand(
-    "masm-tasm.openDosbox",
+    "masm-studio.openDosbox",
     (params?: string[], cpHandler?: (p: cp.ChildProcess) => void) => {
       return dosbox.run(params, cpHandler);
     }
   );
   let disposable2 = vscode.commands.registerCommand(
-    "masm-tasm.openDosboxX",
+    "masm-studio.openDosboxX",
     (params?: string[], cpHandler?: (p: cp.ChildProcess) => void) => {
       return dosboxX.run(params, cpHandler);
     }

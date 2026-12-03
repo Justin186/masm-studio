@@ -1,10 +1,10 @@
 {
-  "name": "masm-tasm",
-  "displayName": "MASM/TASM",
-  "publisher": "xsro",
-  "description": "run MASM/TASM assembly in DOSBox 汇编语言开发插件",
+  "name": "masm-studio",
+  "displayName": "MASM Studio",
+  "publisher": "justin",
+  "description": "汇编语言开发环境：DOSBox 16 位 MASM/TASM 与 Win32 ML 原生编译，支持一键编译运行与调试",
   "preview": true,
-  "version": "2.2.1",
+  "version": "0.1.0",
   "keywords": [
     "dosbox",
     "16位",
@@ -31,11 +31,13 @@
   ],
   "activationEvents": [
     "onLanguage:asm-collection",
+    "onLanguage:assembly",
+    "workspaceContains:**/*.asm",
     "workspaceContains:**/dosasm.jsonc",
     "onLanguage:tasm",
     "onLanguage:masm",
-    "onCommand:masm-tasm.openDosbox",
-    "onCommand:masm-tasm.openDosboxX"
+    "onCommand:masm-studio.openDosbox",
+    "onCommand:masm-studio.openDosboxX"
   ],
   "main": "./dist/extension.js",
   "browser": "./dist/web/extension.js",
@@ -70,40 +72,57 @@
       "editor/context": [
         {
           "when": "resourceExtname == .ASM || resourceExtname == .asm || resourceExtname == .c && editorFocus",
-          "command": "masm-tasm.openEmulator",
+          "command": "masm-studio.openEmulator",
           "group": "0_MASM-TASM@1"
         },
         {
           "when": "resourceExtname == .ASM || resourceExtname == .asm || resourceExtname == .c && editorFocus",
-          "command": "masm-tasm.runASM",
+          "command": "masm-studio.runASM",
           "group": "0_MASM-TASM@2"
         },
         {
           "when": "resourceExtname == .ASM || resourceExtname == .asm || resourceExtname == .c && editorFocus",
-          "command": "masm-tasm.debugASM",
+          "command": "masm-studio.debugASM",
           "group": "0_MASM-TASM@3"
+        },
+        {
+          "when": "resourceExtname == .ASM || resourceExtname == .asm || resourceExtname == .c && editorFocus",
+          "command": "masm-studio.compileASM",
+          "group": "0_MASM-TASM@4"
         }
       ]
     },
     "commands": [
       {
-        "command": "masm-tasm.openEmulator",
+        "command": "masm-studio.openEmulator",
         "title": "%editor.openEmu%"
       },
       {
-        "command": "masm-tasm.runASM",
+        "command": "masm-studio.runASM",
         "title": "%editor.runAsm%"
       },
       {
-        "command": "masm-tasm.debugASM",
+        "command": "masm-studio.debugASM",
         "title": "%editor.debugAsm%"
       },
       {
-        "command": "masm-tasm.cleanalldiagnose",
+        "command": "masm-studio.compileASM",
+        "title": "%editor.compileAsm%"
+      },
+      {
+        "command": "masm-studio.cleanalldiagnose",
         "title": "%command.cleanalldianose%"
       },
       {
-        "command": "masm-tasm.show-jsdos",
+        "command": "masm-studio.buildWin32",
+        "title": "MASM: 用 ML 6.15 编译"
+      },
+      {
+        "command": "masm-studio.runWin32",
+        "title": "MASM: 用 ML 6.15 编译并运行"
+      },
+      {
+        "command": "masm-studio.show-jsdos",
         "title": "show the jsdos instances"
       },
       {
@@ -178,13 +197,13 @@
         },
         "masmtasm.ASM.assembler": {
           "type": "string",
-          "default": "TASM",
+          "default": "MASM-v5.00",
           "description": "%config.assembler.description%",
           "enum": [
-            "TASM",
-            "MASM",
+            "MASM-v6.15",
             "MASM-v5.00",
-            "MASM-v6.11"
+            "TASM",
+            "MASM"
           ]
         },
         "masmtasm.ASM.actions": {
@@ -313,13 +332,17 @@
             ]
           },
           "default": {
+            "MASM-v6.15": {
+              "before": [],
+              "run": [],
+              "debug": []
+            },
             "TASM": {
               "before": [
                 "mount c ${<built-in>/TASM.jsdos}",
                 "mount d ${seperateSpaceFolder}",
                 "PATH %PATH%;C:\\TASM",
-                "d:",
-                "cd d:\\"
+                "d:"
               ],
               "run": [
                 "TASM ${file}",
@@ -353,60 +376,23 @@
                 }
               ]
             },
-            "MASM-v6.11": {
-              "before": [
-                "mount c ${<built-in>/MASM-v6.11.jsdos}",
-                "mount d ${seperateSpaceFolder}",
-                "PATH %PATH%;C:\\MASM",
-                "d:",
-                "cd d:\\"
-              ],
-              "run": [
-                "masm ${file};",
-                "IF NOT ERRORLEVEL 1 link ${filename};",
-                "IF NOT ERRORLEVEL 1 ${filename}"
-              ],
-              "debug": [
-                "masm ${file};",
-                "IF NOT ERRORLEVEL 1 link ${filename}.OBJ;",
-                "IF NOT ERRORLEVEL 1 debug ${filename}.exe"
-              ],
-              "overwrite": [
-                {
-                  "when": {
-                    "emulator": "dosbox"
-                  },
-                  "run": [
-                    "masm ${file}; > ${logfile}",
-                    "type ${logfile}",
-                    "IF NOT ERRORLEVEL 1 link ${filename}; >> ${logfile}",
-                    "IF NOT ERRORLEVEL 1 ${filename}"
-                  ],
-                  "debug": [
-                    "masm ${file}; > ${logfile}",
-                    "type ${logfile}",
-                    "IF NOT ERRORLEVEL 1 link ${filename}.OBJ; >> ${logfile}",
-                    "IF NOT ERRORLEVEL 1 debug ${filename}.exe"
-                  ]
-                }
-              ]
-            },
             "MASM-v5.00": {
               "before": [
-                "mount c ${<built-in>/MASM-v5.00.jsdos}",
+                "mount c ${toolchain}",
                 "mount d ${seperateSpaceFolder}",
-                "PATH %PATH%;C:\\MASM",
-                "d:",
-                "cd d:\\"
+                "PATH %PATH%;${fileDisk}:\\;C:\\",
+                "SET INCLUDE=${filefolder}",
+                "SET LIB=${filefolder}",
+                "d:"
               ],
               "run": [
-                "masm ${file};",
-                "IF NOT ERRORLEVEL 1 link ${filename};",
+                "masm ${file},${filename}.obj;",
+                "IF NOT ERRORLEVEL 1 link ${filename}.obj,${filename}.exe;",
                 "IF NOT ERRORLEVEL 1 ${filename}"
               ],
               "debug": [
-                "masm ${file};",
-                "IF NOT ERRORLEVEL 1 link ${filename}.OBJ;",
+                "masm ${file},${filename}.obj;",
+                "IF NOT ERRORLEVEL 1 link /CO ${filename}.obj,${filename}.exe;",
                 "IF NOT ERRORLEVEL 1 debug ${filename}.exe"
               ],
               "overwrite": [
@@ -415,15 +401,16 @@
                     "emulator": "dosbox"
                   },
                   "run": [
-                    "masm ${file}; > ${logfile}",
+                    "masm ${file},${filename}.obj; > ${logfile}",
                     "type ${logfile}",
-                    "IF NOT ERRORLEVEL 1 link ${filename}; >> ${logfile}",
+                    "IF NOT ERRORLEVEL 1 link ${filename}.obj,${filename}.exe; >> ${logfile}",
+                    "type ${logfile}",
                     "IF NOT ERRORLEVEL 1 ${filename}"
                   ],
                   "debug": [
-                    "masm ${file}; > ${logfile}",
+                    "masm ${file},${filename}.obj; > ${logfile}",
                     "type ${logfile}",
-                    "IF NOT ERRORLEVEL 1 link ${filename}.OBJ; >> ${logfile}",
+                    "IF NOT ERRORLEVEL 1 link /CO ${filename}.obj,${filename}.exe; >> ${logfile}",
                     "IF NOT ERRORLEVEL 1 debug ${filename}.exe"
                   ]
                 }
@@ -433,7 +420,7 @@
         },
         "masmtasm.ASM.emulator": {
           "type": "string",
-          "default": "jsdos-x",
+          "default": "dosbox",
           "description": "%config.emulator.description%",
           "enum": [
             "jsdos",
@@ -452,6 +439,30 @@
           "type": "string",
           "default": "",
           "markdownDescription": "Specify the base storage path for temporary files (workspace, bundles, configs).\n\n- Empty string (default): use the system temp directory\n- Set to a custom path to use that directory\n- Set to `__globalStorage__` to use the extension's global storage directory\n\nThis affects where assembler bundles are extracted, where workspace files are copied, and where DOSBox config files are generated."
+        },
+        "masmtasm.ASM.mountDrive": {
+          "type": "string",
+          "default": "d",
+          "pattern": "^[a-zA-Z]$",
+          "markdownDescription": "工作区挂载到哪个 DOS 盘符（单个字母，默认 `d`）。`direct` 挂载模式下生效，`${file}` 等变量会自动换算成这个盘符。"
+        },
+        "masmtasm.ASM.mountPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "挂载到上面的盘符的真实目录。留空时自动取当前文件所在的工作区根目录。填写后以该目录为准（例如 `d:\\Assembly`），用于目录结构不是标准工作区的场景。"
+        },
+        "masmtasm.ASM.mountMode": {
+          "type": "string",
+          "default": "direct",
+          "enum": [
+            "direct",
+            "copy"
+          ],
+          "enumDescriptions": [
+            "直接挂载当前工作区目录，源文件原地编译，与你手工运行 dosbox 的环境一致（默认）",
+            "把当前文件复制到独立临时工作区后编译，保持你的目录干净（旧行为）"
+          ],
+          "markdownDescription": "DOSBox 的挂载方式。`direct`：直接把工作区目录 mount 成 D:，`.asm` 与生成的 `.obj/.exe/.lst` 都在原目录；`copy`：使用 `ASM.storagePath` 下的隔离工作区。"
         },
         "masmtasm.ASM.savefirst": {
           "type": "boolean",
@@ -583,6 +594,47 @@
             "https://gitee.com/dosasm/cpp-docs/raw/master/"
           ]
         },
+        "masmtasm.win32.mlPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Win32 ML 编译器路径，例如 `d:\\Assembly\\ML615\\ml.exe`。\n\n留空时依次尝试：扩展内置的 ML615 工具链 →「工作区目录/ML615/ml.exe」→ `PATH`。"
+        },
+        "masmtasm.win32.linkPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Win32 LINK 路径。留空时取 `ml.exe` 同目录（或其中 `bin32` 子目录）下的 `LINK.EXE`。"
+        },
+        "masmtasm.win32.mode": {
+          "type": "string",
+          "default": "16bit",
+          "enum": [
+            "16bit",
+            "32bit"
+          ],
+          "enumDescriptions": [
+            "`ml xxx.asm`：OMF + LINK 5.60，生成 16 位 DOS 程序，运行时交给 DOSBox",
+            "`ml /coff xxx.asm /link /subsystem:console`：生成 32 位 Windows 程序并直接运行"
+          ],
+          "markdownDescription": "ML 6.15 的编译目标。课程作业通常用 `16bit`（和老师给的 `ml exp3.asm` 行为一致）。"
+        },
+        "masmtasm.dosbox.confPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "DOSBox 配置文件路径。\n\n- 留空（默认）：**自动探测**系统里的 DOSBox 配置（`%LOCALAPPDATA%\\DOSBox\\dosbox-*.conf`、`%APPDATA%\\DOSBox`），找不到才用内置模板\n- 填 `builtin`：强制使用扩展内置模板\n- 填具体路径：例如 `C:\\Users\\me\\AppData\\Local\\DOSBox\\dosbox-0.74-3.conf`\n\n扩展不会修改这个原文件：它会以该文件为模板，把编译命令写进自己的副本再 `-conf` 启动，所以你的窗口、cycles、键盘以及 `[autoexec]` 里的 `mount` 都会保留。"
+        },
+        "masmtasm.dosbox.confAutoexec": {
+          "type": "string",
+          "default": "append",
+          "enum": [
+            "append",
+            "replace"
+          ],
+          "enumDescriptions": [
+            "保留配置文件里已有的 [autoexec] 内容，把汇编/链接/运行命令追加到其后（默认）",
+            "注释掉配置文件里已有的 [autoexec] 内容，只用扩展生成的命令（旧行为）"
+          ],
+          "markdownDescription": "处理 `[autoexec]` 段的方式。"
+        },
         "masmtasm.dosbox.run": {
           "type": "string",
           "default": "choose",
@@ -663,7 +715,7 @@
     "run-in-browser": "vscode-test-web --extensionDevelopmentPath=. --extensionPath=../masm-tasm .",
     "lint": "eslint src --ext ts",
     "lint-fix": "eslint src --ext ts --fix",
-    "vscode:prepublish": "pnpm clean && pnpm compile"
+    "vscode:prepublish": "npm run clean && npm run compile"
   },
   "vsce": {
     "dependencies": false,

@@ -2,6 +2,7 @@
 	"editor.openEmu": "打开DOS环境",
 	"editor.runAsm": "运行当前程序(汇编+链接+运行)",
 	"editor.debugAsm": "调试当前程序(汇编+链接+调试)",
+	"editor.compileAsm": "编译当前程序(汇编+链接)",
 	"command.cleanalldianose": "MASM/TASM: 清除MASM/TASM的所有问题信息",
 	"config.assembler.description": "选择使用的汇编工具",
 	"config.emulator.description": "选择使用的DOS环境模拟器",

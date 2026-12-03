@@ -11,15 +11,27 @@ export function getEmulator(): DosEmulatorType {
     return masmConfig().get<DosEmulatorType>("ASM.emulator", DosEmulatorType.jsdos);
 }
 
-/** Get the configured assembler type, with MASM → MASM-v6.11 fallback */
+/** Get the configured assembler type, with MASM → MASM-v5.00 fallback */
 export function getAssembler(): Assembler {
-    const raw = masmConfig().get<Assembler>("ASM.assembler", "TASM");
-    const actions = getActions();
-    if (Object.keys(actions).includes(raw)) {
+    const raw = masmConfig().get<Assembler>("ASM.assembler", "MASM-v5.00");
+    const keys = Object.keys(getActions());
+    if (keys.includes(raw)) {
         return raw;
     }
-    if (raw === "MASM" && Object.keys(actions).includes("MASM-v6.11")) {
-        return "MASM-v6.11";
+    // "MASM" is a legacy alias; older settings may still point at a removed entry
+    if (raw === "MASM") {
+        for (const candidate of ["MASM-v5.00", "MASM"]) {
+            if (keys.includes(candidate)) {
+                return candidate as Assembler;
+            }
+        }
+    }
+    const fallback = keys.includes("MASM-v5.00") ? "MASM-v5.00" : keys[0];
+    if (fallback) {
+        vscode.window.showWarningMessage(
+            `"${raw}" is not defined in "masmtasm.ASM.actions", falling back to "${fallback}"`
+        );
+        return fallback as Assembler;
     }
     vscode.window.showErrorMessage(
         `${raw} is not defined in "masmtasm.ASM.actions"`
@@ -39,6 +51,45 @@ export function getActions(): Record<string, ActionProfile> {
 /** Get the action profile for the current assembler */
 export function getAction(): ActionProfile {
     return getActions()[getAssembler()];
+}
+
+/**
+ * Path of the user-provided DOSBox configuration file.
+ * - empty: auto-detect the system DOSBox config, fall back to the built-in template
+ * - `builtin`: force the built-in template
+ * - anything else: use that file as the template
+ */
+export function getDosboxConfPath(): string {
+    return (masmConfig().get<string>("dosbox.confPath", "") || "").trim();
+}
+
+/** DOS drive letter that the real workspace directory is mounted on. */
+export function getMountDrive(): string {
+    const raw = (masmConfig().get<string>("ASM.mountDrive", "d") || "d").trim().toLowerCase();
+    return /^[a-z]$/.test(raw) ? raw : "d";
+}
+
+/** Explicit directory to mount; empty means the workspace root of the active file. */
+export function getMountPath(): string {
+    return (masmConfig().get<string>("ASM.mountPath", "") || "").trim();
+}
+
+/**
+ * How the extension handles an existing `[autoexec]` section.
+ * - `append` (default): keep the user's lines, append the generated commands
+ * - `replace`: comment out the user's lines, use only the generated commands
+ */
+export function getDosboxConfAutoexecMode(): "append" | "replace" {
+    return masmConfig().get<"append" | "replace">("dosbox.confAutoexec", "append");
+}
+
+/**
+ * How the working directory is exposed to DOSBox.
+ * - `direct` (default): mount the real workspace directory, compile the source in place
+ * - `copy`: copy the active file into an isolated workspace under `ASM.storagePath`
+ */
+export function getMountMode(): "direct" | "copy" {
+    return masmConfig().get<"direct" | "copy">("ASM.mountMode", "direct");
 }
 
 /** Whether to save the file before running */
